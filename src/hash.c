@@ -64,7 +64,7 @@ static uint32_t mix_u32(uint32_t x) {
 }
 
 static size_t hash_index(int student_id, size_t capacity) {
-    return (size_t)(mix_u32((uint32_t)student_id) % (uint32_t)capacity);
+    return (size_t)mix_u32((uint32_t)student_id) % capacity;
 }
 
 static int hash_rehash(HashTable *ht, size_t new_capacity) {
@@ -130,8 +130,11 @@ int hash_insert(HashTable *ht, const AttendanceRecord *rec, uint64_t *out_probes
     }
 
     if (ht->auto_resize && (ht->count + ht->tombstones + 1) * 10 > ht->capacity * 7) {
-        size_t target = (ht->tombstones > ht->count && ht->count * 2 <= ht->capacity)
-            ? ht->capacity : ht->capacity * 2;
+        bool reclaim_only = (ht->tombstones > ht->count && ht->count * 2 <= ht->capacity);
+        if (!reclaim_only && ht->capacity > SIZE_MAX / 2) {
+            return HASH_ERR_NOMEM;
+        }
+        size_t target = reclaim_only ? ht->capacity : ht->capacity * 2;
         int rrc = hash_rehash(ht, target);
         if (rrc != HASH_OK) {
             return rrc;

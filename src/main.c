@@ -413,6 +413,11 @@ static int read_line(const char *prompt, char *buf, size_t size) {
         buf[0] = '\0';
         return 0;
     }
+    if (strchr(buf, '\n') == NULL) {
+        int ch;
+        while ((ch = getchar()) != '\n' && ch != EOF) {
+        }
+    }
     buf[strcspn(buf, "\r\n")] = '\0';
     return 1;
 }
@@ -446,15 +451,37 @@ static int read_choice(const char *prompt, int min, int max) {
     }
 }
 
-static void read_new_record(AttendanceRecord *r) {
+static void sanitize_field(char *s, const char *fallback) {
+    for (char *p = s; *p != '\0'; ++p) {
+        if (*p == '|') {
+            *p = ' ';
+        }
+    }
+    if (s[0] == '\0') {
+        strcpy(s, fallback);
+    }
+}
+
+static int read_new_record(AttendanceRecord *r) {
     memset(r, 0, sizeof(*r));
-    read_int("  Student ID       : ", &r->student_id);
-    read_line("  Name             : ", r->name, sizeof(r->name));
-    read_line("  Course Code      : ", r->course_code, sizeof(r->course_code));
-    read_int("  Date (YYYYMMDD)  : ", &r->date_yyyymmdd);
+    if (!read_int("  Student ID       : ", &r->student_id) ||
+        !read_line("  Name             : ", r->name, sizeof(r->name)) ||
+        !read_line("  Course Code      : ", r->course_code, sizeof(r->course_code)) ||
+        !read_int("  Date (YYYYMMDD)  : ", &r->date_yyyymmdd)) {
+        return 0;
+    }
     char sbuf[8];
-    read_line("  Status (P/A/L)   : ", sbuf, sizeof(sbuf));
-    r->status = (sbuf[0] == 'P' || sbuf[0] == 'A' || sbuf[0] == 'L') ? sbuf[0] : 'P';
+    if (!read_line("  Status (P/A/L)   : ", sbuf, sizeof(sbuf))) {
+        return 0;
+    }
+    sanitize_field(r->name, "Unknown");
+    sanitize_field(r->course_code, "ITE14");
+    char st = sbuf[0];
+    if (st == 'p' || st == 'a' || st == 'l') {
+        st = (char)(st - ('a' - 'A'));
+    }
+    r->status = (st == 'P' || st == 'A' || st == 'L') ? st : 'P';
+    return 1;
 }
 
 static void attendance_menu(AttendanceCatalog **cat_ptr) {
@@ -474,14 +501,23 @@ static void attendance_menu(AttendanceCatalog **cat_ptr) {
             catalog_display_all(*cat_ptr, 25);
         } else if (choice == 2) {
             AttendanceRecord r;
-            read_new_record(&r);
+            if (!read_new_record(&r)) {
+                printf("Input cancelled.\n");
+                continue;
+            }
             printf(catalog_add(*cat_ptr, &r) == 0 ? "Record added.\n" : "Failed to add record.\n");
         } else if (choice == 3) {
             int sid = 0, dt = 0;
-            read_int("  Target Student ID    : ", &sid);
-            read_int("  Target Date YYYYMMDD : ", &dt);
+            if (!read_int("  Target Student ID    : ", &sid) ||
+                !read_int("  Target Date YYYYMMDD : ", &dt)) {
+                printf("Input cancelled.\n");
+                continue;
+            }
             AttendanceRecord r;
-            read_new_record(&r);
+            if (!read_new_record(&r)) {
+                printf("Input cancelled.\n");
+                continue;
+            }
             printf(catalog_update(*cat_ptr, sid, dt, &r) == 0
                    ? "Record updated.\n" : "Record not found.\n");
         } else if (choice == 4) {

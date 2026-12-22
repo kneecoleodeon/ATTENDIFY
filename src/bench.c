@@ -96,7 +96,7 @@ static double time_search_us(SearchFn fn, const AttendanceRecord *arr, size_t n,
                              const int *targets, size_t q_count, clock_t min_ticks) {
     clock_t t0 = clock();
     size_t rounds = 0;
-    while ((clock() - t0) < min_ticks) {
+    do {
         for (size_t q = 0; q < q_count; ++q) {
             size_t idx = 0;
             fn(arr, n, targets[q], &idx, NULL);
@@ -106,7 +106,7 @@ static double time_search_us(SearchFn fn, const AttendanceRecord *arr, size_t n,
         if (rounds >= 50000) {
             break;
         }
-    }
+    } while ((clock() - t0) < min_ticks);
     clock_t t1 = clock();
     return (1000000.0 * (double)(t1 - t0) / (double)CLOCKS_PER_SEC)
            / ((double)rounds * (double)q_count);
@@ -330,6 +330,11 @@ static int bench_search_breakeven(const char *csv_path) {
 
 static double measure_hash_queries(const HashTable *ht, int base_id, size_t count,
                                    clock_t min_ticks, double *out_avg_probes, uint64_t *out_max_probes) {
+    if (count == 0) {
+        *out_avg_probes = 0.0;
+        *out_max_probes = 0;
+        return 0.0;
+    }
     uint64_t sum = 0;
     uint64_t max_p = 0;
     for (size_t i = 0; i < count; ++i) {
@@ -346,7 +351,7 @@ static double measure_hash_queries(const HashTable *ht, int base_id, size_t coun
 
     clock_t t0 = clock();
     size_t rounds = 0;
-    while ((clock() - t0) < min_ticks) {
+    do {
         for (size_t i = 0; i < count; ++i) {
             AttendanceRecord out;
             int rc = hash_find(ht, base_id + (int)i, &out, NULL);
@@ -356,7 +361,7 @@ static double measure_hash_queries(const HashTable *ht, int base_id, size_t coun
         if (rounds >= 50000) {
             break;
         }
-    }
+    } while ((clock() - t0) < min_ticks);
     clock_t t1 = clock();
     return (1000000.0 * (double)(t1 - t0) / (double)CLOCKS_PER_SEC)
            / ((double)rounds * (double)count);
@@ -426,14 +431,14 @@ static double time_absence_us(AbsenceFn fn, const char *seq, size_t n,
                               clock_t min_ticks, size_t *out_runs) {
     clock_t t0 = clock();
     size_t runs = 0;
-    while ((clock() - t0) < min_ticks) {
+    do {
         AbsenceRunResult res = fn(seq, n);
         g_bench_sink += res.max_len + res.start_index;
         runs++;
         if (runs >= 500000) {
             break;
         }
-    }
+    } while ((clock() - t0) < min_ticks);
     clock_t t1 = clock();
     *out_runs = runs;
     return (1000000.0 * (double)(t1 - t0) / (double)CLOCKS_PER_SEC) / (double)runs;

@@ -96,8 +96,10 @@ int catalog_add(AttendanceCatalog *cat, const AttendanceRecord *rec) {
         cat->records = grown;
         cat->capacity = new_cap;
     }
+    bool stays_sorted = cat->sorted_hint &&
+                        (cat->count == 0 || cat->records[cat->count - 1].student_id <= rec->student_id);
     cat->records[cat->count++] = *rec;
-    cat->sorted_hint = false;
+    cat->sorted_hint = stays_sorted;
     return 0;
 }
 
@@ -219,6 +221,12 @@ int catalog_load_file(AttendanceCatalog *cat, const char *path) {
         if (sscanf(line, "%d|%63[^|]|%11[^|]|%d|%c",
                    &rec.student_id, rec.name, rec.course_code,
                    &rec.date_yyyymmdd, &status) == 5) {
+            if (status == 'p' || status == 'a' || status == 'l') {
+                status = (char)(status - ('a' - 'A'));
+            }
+            if (status != 'P' && status != 'A' && status != 'L') {
+                continue;
+            }
             rec.status = status;
             if (catalog_add(cat, &rec) == 0) {
                 loaded++;
@@ -244,7 +252,10 @@ int catalog_save_file(const AttendanceCatalog *cat, const char *path) {
         fprintf(fp, "%d|%s|%s|%d|%c\n",
                 r->student_id, r->name, r->course_code, r->date_yyyymmdd, r->status);
     }
-    fclose(fp);
+    int err = ferror(fp);
+    if (fclose(fp) != 0 || err) {
+        return -1;
+    }
     return 0;
 }
 
