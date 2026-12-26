@@ -21,9 +21,9 @@ int main(void) {
     assert(strcmp(catalog_get_course(cat, 0), "ITE14") == 0);
 
     AttendanceRecord upd = {20260001, "Alice Santos", "ITE14", 20260106, 'L'};
-    assert(catalog_update(cat, 20260001, 20260106, &upd) == 0);
+    assert(catalog_update(cat, 20260001, 20260106, "ITE14", &upd) == 0);
     assert(catalog_get_status(cat, 2) == 'L');
-    assert(catalog_delete(cat, 20260001, 20260106) == 0);
+    assert(catalog_delete(cat, 20260001, 20260106, "ITE14") == 0);
     assert(catalog_get_count(cat) == 2);
 
     char seq[16];

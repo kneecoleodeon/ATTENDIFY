@@ -1,0 +1,19 @@
+Record bytes: 88
+inserted,insert_mean,hit_mean,miss_mean,deleted,delete_mean,final_tombstones
+4095,1.1600,1.1600,1.3802,2048,1.1660,0
+8191,1.4955,1.4955,2.4740,4096,1.4993,0
+12286,2.4689,2.4689,8.2978,6143,2.4833,0
+14743,4.8994,4.8994,42.3543,7372,5.0541,0
+All 9841 sequences of length 0 through 8 agree.
+n,sorted_one_query,first_strict_win_on_unsorted_within_1000_queries
+16,LINEAR,0
+24,BINARY,261
+32,BINARY,150
+64,BINARY,122
+128,BINARY,141
+500,BINARY,107
+1000,BINARY,236
+5000,BINARY,297
+10000,BINARY,255
+50000,BINARY,76
+100000,BINARY,69

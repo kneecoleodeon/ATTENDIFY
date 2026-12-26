@@ -1,4 +1,10 @@
 # Built programs
+/Previous versions/
+/tmp/
+/obj/
+/*.zip
+/*.layout
+/*.depend
 attendance_tracker
 attendance_tracker_audit
 attendance_tracker_san
@@ -16,3 +22,7 @@ test_record_tmp.txt
 
 # Editor files
 .vscode/
+
+tests/test_integration
+test_integration_tmp.txt
+data/attendance.txt.new

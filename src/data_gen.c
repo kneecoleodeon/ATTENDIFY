@@ -1,6 +1,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
+#include <limits.h>
+#include <ctype.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include "engine.h"
 
 struct AttendanceCatalog {
@@ -60,6 +66,7 @@ AttendanceCatalog *catalog_create(size_t initial_capacity) {
         return NULL;
     }
     size_t cap = (initial_capacity > 0) ? initial_capacity : 16;
+    if (cap > SIZE_MAX / sizeof(AttendanceRecord)) { free(cat); return NULL; }
     cat->records = (AttendanceRecord *)malloc(cap * sizeof(AttendanceRecord));
     if (!cat->records) {
         free(cat);
@@ -79,13 +86,56 @@ void catalog_destroy(AttendanceCatalog *cat) {
     free(cat);
 }
 
-int catalog_add(AttendanceCatalog *cat, const AttendanceRecord *rec) {
+static int valid_field(const char *s, size_t cap) {
+    if (!memchr(s, 0, cap) || strpbrk(s, "|\r\n")) return 0;
+    return s[strspn(s, " \t")] != '\0';
+}
+
+static int valid_record(const AttendanceRecord *r) {
+    static const int days[] = {0,31,28,31,30,31,30,31,31,30,31,30,31};
+    if (!r || r->student_id <= 0 || r->date_yyyymmdd < 10000101 ||
+        r->date_yyyymmdd > 99991231 ||
+        !valid_field(r->name, sizeof r->name) ||
+        !valid_field(r->course_code, sizeof r->course_code) ||
+        !(r->status == 'A' || r->status == 'P' || r->status == 'L')) return 0;
+    int y = r->date_yyyymmdd / 10000, m = r->date_yyyymmdd / 100 % 100;
+    int d = r->date_yyyymmdd % 100;
+    int leap = y%4 == 0 && (y%100 != 0 || y%400 == 0);
+    return m >= 1 && m <= 12 && d >= 1 && d <= days[m] + (m == 2 && leap);
+}
+
+static int compare_sessions(const AttendanceRecord *a, const AttendanceRecord *b) {
+    if (a->student_id != b->student_id) return a->student_id < b->student_id ? -1 : 1;
+    if (a->date_yyyymmdd != b->date_yyyymmdd) return a->date_yyyymmdd < b->date_yyyymmdd ? -1 : 1;
+    return strcmp(a->course_code, b->course_code);
+}
+
+static int compare_ptrs(const void *p, const void *q) {
+    return compare_sessions(*(const AttendanceRecord *const *)p, *(const AttendanceRecord *const *)q);
+}
+
+/* Sort pointers only. A successful import must preserve the file's row order. */
+static int unique_sessions(const AttendanceCatalog *cat) {
+    if (cat->count < 2) return 1;
+    const AttendanceRecord **index = malloc(cat->count * sizeof(*index));
+    if (!index) return 0;
+    for (size_t i=0; i<cat->count; i++) index[i] = &cat->records[i];
+    qsort(index, cat->count, sizeof(*index), compare_ptrs);
+    int ok = 1;
+    for (size_t i=1; i<cat->count; i++) {
+        if (!compare_sessions(index[i-1], index[i])) { ok = 0; break; }
+    }
+    free(index);
+    return ok;
+}
+
+static int append_record(AttendanceCatalog *cat, const AttendanceRecord *rec) {
     if (!cat || !rec) {
         return -1;
     }
     if (cat->count == cat->capacity) {
         size_t new_cap = (cat->capacity < 16) ? 16 : cat->capacity * 2;
-        if (new_cap < cat->capacity) {
+        if (new_cap < cat->capacity || new_cap > SIZE_MAX / sizeof(AttendanceRecord)) {
             return -1;
         }
         AttendanceRecord *grown = (AttendanceRecord *)realloc(
@@ -103,37 +153,58 @@ int catalog_add(AttendanceCatalog *cat, const AttendanceRecord *rec) {
     return 0;
 }
 
-int catalog_update(AttendanceCatalog *cat, int student_id, int date_yyyymmdd,
-                   const AttendanceRecord *new_data) {
-    if (!cat || !new_data) {
-        return -1;
-    }
-    for (size_t i = 0; i < cat->count; ++i) {
-        if (cat->records[i].student_id == student_id &&
-            cat->records[i].date_yyyymmdd == date_yyyymmdd) {
-            cat->records[i] = *new_data;
-            cat->sorted_hint = false;
-            return 0;
-        }
-    }
-    return -1;
+int catalog_add(AttendanceCatalog *cat, const AttendanceRecord *rec) {
+    if (!cat || !valid_record(rec)) return -1;
+    for (size_t i=0; i<cat->count; i++)
+        if (!compare_sessions(&cat->records[i],rec)) return -1;
+    return append_record(cat,rec);
 }
 
-int catalog_delete(AttendanceCatalog *cat, int student_id, int date_yyyymmdd) {
-    if (!cat) {
+static size_t find_session(const AttendanceCatalog *cat, int student_id,
+                           int date_yyyymmdd, const char *course_code) {
+    for (size_t i = 0; i < cat->count; ++i) {
+        const AttendanceRecord *rec = &cat->records[i];
+        if (rec->student_id == student_id && rec->date_yyyymmdd == date_yyyymmdd &&
+            strcmp(rec->course_code, course_code) == 0) {
+            return i;
+        }
+    }
+    return cat->count;
+}
+
+int catalog_update(AttendanceCatalog *cat, int student_id, int date_yyyymmdd,
+                   const char *course_code, const AttendanceRecord *new_data) {
+    if (!cat || !course_code || !valid_record(new_data)) {
+        return -1;
+    }
+    size_t index = find_session(cat, student_id, date_yyyymmdd, course_code);
+    if (index == cat->count) {
         return -1;
     }
     for (size_t i = 0; i < cat->count; ++i) {
-        if (cat->records[i].student_id == student_id &&
-            cat->records[i].date_yyyymmdd == date_yyyymmdd) {
-            for (size_t j = i; j + 1 < cat->count; ++j) {
-                cat->records[j] = cat->records[j + 1];
-            }
-            cat->count--;
-            return 0;
+        if (i != index && compare_sessions(&cat->records[i], new_data) == 0) {
+            return -1;
         }
     }
-    return -1;
+    cat->records[index] = *new_data;
+    cat->sorted_hint = false;
+    return 0;
+}
+
+int catalog_delete(AttendanceCatalog *cat, int student_id, int date_yyyymmdd,
+                   const char *course_code) {
+    if (!cat || !course_code) {
+        return -1;
+    }
+    size_t index = find_session(cat, student_id, date_yyyymmdd, course_code);
+    if (index == cat->count) {
+        return -1;
+    }
+    for (size_t i = index; i + 1 < cat->count; ++i) {
+        cat->records[i] = cat->records[i + 1];
+    }
+    cat->count--;
+    return 0;
 }
 
 size_t catalog_get_count(const AttendanceCatalog *cat) {
@@ -199,53 +270,85 @@ void catalog_display_all(const AttendanceCatalog *cat, size_t max_rows) {
     }
 }
 
-int catalog_load_file(AttendanceCatalog *cat, const char *path) {
-    if (!cat || !path) {
-        return -1;
+static int parse_record(char *line, AttendanceRecord *rec) {
+    char *f[5] = {line};
+    for (int i=1; i<5; i++) {
+        char *sep = strchr(f[i-1], '|');
+        if (!sep) return -1;
+        *sep = 0;
+        f[i] = sep + 1;
     }
-    FILE *fp = fopen(path, "r");
-    if (!fp) {
-        return -1;
-    }
+    if (!*f[0] || strspn(f[0],"0123456789") != strlen(f[0]) ||
+        strlen(f[1]) >= sizeof rec->name || strlen(f[2]) >= sizeof rec->course_code ||
+        strlen(f[3]) != 8 || strspn(f[3],"0123456789") != 8 || strlen(f[4]) != 1) return -1;
+    errno = 0;
+    long id = strtol(f[0],NULL,10);
+    if (errno || id < 1 || id > INT_MAX) return -1;
+    rec->student_id = (int)id;
+    strcpy(rec->name,f[1]);
+    strcpy(rec->course_code,f[2]);
+    rec->date_yyyymmdd = (int)strtol(f[3],NULL,10);
+    rec->status = (char)toupper((unsigned char)*f[4]);
+    return valid_record(rec) ? 0 : -1;
+}
 
+int catalog_load_file(AttendanceCatalog *cat, const char *path) {
+    if (!cat || !path) return -1;
+    FILE *fp = fopen(path, "rb");
+    if (!fp) return -1;
+    AttendanceCatalog *next = catalog_create(64);
+    if (!next) { fclose(fp); return -1; }
     char line[256];
-    int loaded = 0;
-    while (fgets(line, (int)sizeof(line), fp) != NULL) {
-        line[strcspn(line, "\r\n")] = '\0';
-        if (line[0] == '\0' || line[0] == '#') {
+    size_t len=0, number=1;
+    int ch, ok=1;
+    do {
+        ch = fgetc(fp);
+        if (ch != '\n' && ch != EOF) {
+            if (!ch || len >= sizeof line - 1) { ok=0; break; }
+            line[len++] = (char)ch;
             continue;
         }
-        AttendanceRecord rec;
-        memset(&rec, 0, sizeof(rec));
-        char status = '\0';
-        if (sscanf(line, "%d|%63[^|]|%11[^|]|%d|%c",
-                   &rec.student_id, rec.name, rec.course_code,
-                   &rec.date_yyyymmdd, &status) == 5) {
-            if (status == 'p' || status == 'a' || status == 'l') {
-                status = (char)(status - ('a' - 'A'));
-            }
-            if (status != 'P' && status != 'A' && status != 'L') {
-                continue;
-            }
-            rec.status = status;
-            if (catalog_add(cat, &rec) == 0) {
-                loaded++;
+        if (len && line[len-1]=='\r') len--;
+        line[len]=0;
+        char *start=line;
+        if (number==1 && !strncmp(start, "\xef\xbb\xbf", 3)) start+=3;
+        if (*start && *start!='#' && start[strspn(start," \t")]) {
+            AttendanceRecord r={0};
+            if (next->count >= INT_MAX || parse_record(start,&r) || append_record(next,&r)) {
+                ok=0; break;
             }
         }
+        number++;
+        len=0;
+    } while (ch != EOF);
+    if (!ok) fprintf(stderr,"Invalid or oversized row in %s at line %zu.\n",path,number);
+    if (ferror(fp)) ok=0;
+    if (fclose(fp)) ok=0;
+    if (ok && !unique_sessions(next)) {
+        fprintf(stderr,"Cannot verify unique student, course and date combinations in %s.\n",path);
+        ok=0;
     }
-    fclose(fp);
-    cat->sorted_hint = is_sorted_by_id(cat->records, cat->count);
-    return loaded;
+    if (ok) {
+        AttendanceCatalog previous=*cat;
+        *cat=*next;
+        *next=previous;
+    }
+    catalog_destroy(next);
+    return ok ? (int)cat->count : -1;
 }
 
 int catalog_save_file(const AttendanceCatalog *cat, const char *path) {
     if (!cat || !path) {
         return -1;
     }
-    FILE *fp = fopen(path, "w");
-    if (!fp) {
-        return -1;
-    }
+    /* Keep the previous file intact until the new write is complete. */
+    char tmp[1024];
+    int n = snprintf(tmp,sizeof tmp,"%s.new",path);
+    if (n < 0 || (size_t)n >= sizeof tmp) return -1;
+    FILE *fp = fopen(tmp,"r");
+    if (fp) { fclose(fp); return -1; }
+    fp = fopen(tmp, "w");
+    if (!fp) return -1;
     fprintf(fp, "# student_id|name|course_code|date_yyyymmdd|status\n");
     for (size_t i = 0; i < cat->count; ++i) {
         const AttendanceRecord *r = &cat->records[i];
@@ -253,10 +356,14 @@ int catalog_save_file(const AttendanceCatalog *cat, const char *path) {
                 r->student_id, r->name, r->course_code, r->date_yyyymmdd, r->status);
     }
     int err = ferror(fp);
-    if (fclose(fp) != 0 || err) {
-        return -1;
-    }
-    return 0;
+    if (fclose(fp) != 0) err=1;
+#ifdef _WIN32
+    if (!err && !MoveFileExA(tmp,path,MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) err=1;
+#else
+    if (!err && rename(tmp,path)) err=1;
+#endif
+    if (err) remove(tmp);
+    return err ? -1 : 0;
 }
 
 const char *data_order_name(DataOrder order) {

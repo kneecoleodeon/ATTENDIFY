@@ -1,14 +1,91 @@
-# AttendanceTracker: Student Attendance Tracking and Algorithmic Analysis System
+# Attendify student attendance tracker
 
 A console application written in C99. It loads and stores student attendance records,
 searches and sorts them, retrieves student records through a hash table, and detects the
 longest streak of consecutive absences using Greedy and Divide-and-Conquer strategies.
 It also benchmarks and compares how the algorithms perform.
 
+## Reviewed build
+
+Download the [final Windows ZIP](https://github.com/kneecoleodeon/ATTENDIFY/releases/latest/download/Attendify-Final.zip)
+or open the [technical report](docs/ITE14_Report.pdf) and
+[defense slides](docs/Attendify-Defense.pptx).
+
+The report and slides use the same 69 cases measured on this reviewed build.
+See [the project review](docs/Project-Review.md) for the comparison with
+[Kier999’s catalog project](https://github.com/Kier999/ITE14_Project-Fork/tree/373799ac0f6e508703df24380ed9c39806c85b7b).
+The six C suites include a new integration test for loading, sorting, searching,
+hashing, saving and streak analysis. Section XI of the report summarizes all six suites.
+
+Run `python tests/verify.py` with Python 3.9+ and GCC to rebuild in a temporary
+folder, run all six C suites, the 26 built-in checks, the demo, the supplemental
+checks, the menu scenarios and the memory audit. The script replaces only
+`results/test_report.txt`. For the full timed experiments, run the separate
+`--bench` command. It can take several minutes on the largest insertion sorts.
+The original measurements for this report are in `docs/evidence/`. The four
+CSV files supplied in `results/` start with the same data. The measured
+threshold for 1,000 unsorted records is 229 queries. A fresh launch uses the
+built-in search calibration, which changes strategy at 236. The runtime
+calibration changes only within the process that ran the search benchmark.
+
+## Check the two streak results
+
+On 64-bit Windows, extract the entire project and double-click **Start Attendify.bat**.
+Choose **5** and enter **20260006**. The original sample has timeline `APPPAPPPAA`.
+Both algorithms identify January 22 and 23 as the longest consecutive absence.
+
+| Method | Length | Start index | End index |
+|---|---:|---:|---:|
+| Divide and conquer | 2 | 8 | 9 |
+| Greedy | 2 | 8 | 9 |
+
+Each method reads the same date-ordered marks independently. P and L interrupt a streak.
+Count positions from zero and include both endpoints. When two runs tie, the earliest
+one wins. With no absences, both methods return length zero and the menu prints dashes
+for the endpoints. MATCH requires agreement on all three fields. Runtime is separate.
+
+Use `8` to exit and answer `n` to keep the sample unchanged.
+Run `.\attendify.exe --bench-streaks` in PowerShell to compare ten benchmark inputs.
+This rewrites only `results/dc_vs_greedy.csv`. A disagreement produces a nonzero exit
+code. The reference copy in `docs/evidence/` preserves the timing run used in the report.
+Run `.\attendify.exe --demo` for the full application demo. Step 9 uses scratch
+data for student 20260006 on January 22, 2026. It updates MATH from P to L,
+then deletes MATH while keeping the ITE14 absence. Use
+`.\attendify.exe --test` for the built-in checks. Open `Attendify.cbp` in
+Code::Blocks or run `.\build.bat` to rebuild the supplied executable.
+
+## Reproduce the absence streak comparison
+
+The constrained task is to select one contiguous block of recorded sessions for a
+student. Every mark in that block must be A. Maximize its length and break ties by
+earliest start. A gap between class dates does not break the block.
+
+The greedy scan extends the current run or resets it on P or L. It keeps the best
+run seen so far. Divide and conquer compares the best run in each half with the
+run that joins the left suffix to the right prefix. Both take linear time on a
+prepared sequence. Greedy uses constant extra space and divide and conquer uses
+a logarithmic recursion stack. The menu prepares the timeline before either call.
+
+With GCC on the path, run these commands from the project folder in PowerShell.
+The first check compares both algorithms against brute force on 9,841 timelines.
+The optional Python 3 check exercises the menu and all ten benchmark cases in
+a temporary folder, including a 300-session history stored in reverse order.
+
+```powershell
+gcc -std=c99 -Wall -Wextra -O2 -Iinclude report_checks.c src/data_gen.c src/search.c src/sort.c src/hash.c src/dc_greedy.c -o report_checks
+.\report_checks.exe
+python tests/check_streaks.py
+```
+
+The streak comparison appears in Section IX of [the report](docs/ITE14_Report.pdf)
+and on slides 9–10 and 13 of [the presentation](docs/Attendify-Defense.pptx).
+Each member should complete their own section of
+[the reflection worksheet](docs/Individual-Reflections.docx).
+
 ## Requirements
 
 - GCC (MinGW-w64 on Windows, or gcc on Linux/macOS)
-- Git
+- Git is optional when working from the ZIP.
 - Optional: `make` (`mingw32-make` on Windows)
 
 ## Build and run
@@ -35,6 +112,7 @@ CLI flags (default with no flags opens the interactive menu):
 | `--test`         | Runs all 26 built-in verification checks                       |
 | `--bench`        | Runs all benchmarks and writes `results/*.csv`                 |
 | `--bench-search` | Regenerates `results/search_breakeven.csv` only                |
+| `--bench-streaks` | Checks both streak outputs and times the solvers separately |
 | `--all`          | Runs `--test`, `--demo`, and `--bench` in order                |
 | `--help`, `-h`   | Prints the CLI usage summary                                   |
 
@@ -62,10 +140,12 @@ attendance_tracker/
 │   ├── search.h  sort.h  hash.h  dc_greedy.h  benchmark.h
 ├── src/            Source files (the real code)
 │   ├── main.c  data_gen.c  search.c  sort.c  hash.c  dc_greedy.c  bench.c
-├── tests/          test_record.c  test_search.c  test_sort.c  test_hash.c  test_dc_greedy.c  mem_audit.{h,c}
+├── tests/          test_record.c  test_search.c  test_sort.c  test_hash.c  test_dc_greedy.c
+│                   test_integration.c  mem_audit.{h,c}  check_streaks.py  check_io.py  verify.py
 ├── data/           attendance.txt
-├── results/        sort_metrics.csv  search_breakeven.csv  hash_load.csv  dc_vs_greedy.csv
-├── docs/           report.docx  report.md  ITE14_Attendance_Tracker_Defense.pptx
+├── results/        test_report.txt  sort_metrics.csv  search_breakeven.csv  hash_load.csv  dc_vs_greedy.csv
+├── docs/           ITE14_Report.pdf, Attendify-Defense.pptx, worksheets and evidence
+├── report_checks.c Supplemental checks for the report
 ├── .gitignore
 ├── Makefile
 └── README.md
@@ -92,8 +172,10 @@ These are the core signatures declared in `include/` that `main.c` and `tests/` 
 AttendanceCatalog *catalog_create(size_t initial_capacity);
 void               catalog_destroy(AttendanceCatalog *cat);
 int                catalog_add(AttendanceCatalog *cat, const AttendanceRecord *rec);
-int                catalog_update(AttendanceCatalog *cat, int student_id, int date_yyyymmdd, const AttendanceRecord *new_data);
-int                catalog_delete(AttendanceCatalog *cat, int student_id, int date_yyyymmdd);
+int                catalog_update(AttendanceCatalog *cat, int student_id, int date_yyyymmdd,
+                                  const char *course_code, const AttendanceRecord *new_data);
+int                catalog_delete(AttendanceCatalog *cat, int student_id, int date_yyyymmdd,
+                                  const char *course_code);
 int                catalog_load_file(AttendanceCatalog *cat, const char *path);
 int                catalog_save_file(const AttendanceCatalog *cat, const char *path);
 
@@ -120,8 +202,10 @@ void       hash_print_stats(const HashTable *ht);
 AbsenceRunResult longest_absence_dc(const char *seq, size_t n);
 AbsenceRunResult longest_absence_greedy(const char *seq, size_t n);
 AbsenceRunResult longest_absence_bruteforce(const char *seq, size_t n);
+int absence_runs_equal(AbsenceRunResult a, AbsenceRunResult b);
 
 int bench_run_all(const char *results_dir);
+int bench_dc_vs_greedy(const char *csv_path);
 ```
 
 Sorting functions track comparisons, moves, swaps, and `clock()` time inside `CmpCtx`.
@@ -138,23 +222,21 @@ Search and hash functions report comparison and probe counts via their output po
 
 Blank lines and lines starting with `#` are ignored. Status values are `P` (present), `A` (absent), or `L` (late).
 
-## Team rules
+Use a positive numeric ID, a nonblank name and course code, and a real eight-digit
+date. Lowercase status letters are accepted. The separator character cannot
+appear in names or course codes. A student can attend multiple courses on a date.
+Only one record per student, course and date is allowed in this version.
+To update or delete a record, enter its student ID, date, and exact course code
+as stored. An update then asks for the replacement values. Streaks cover all
+recorded courses.
 
-1. Everyone uses the shared `AttendanceRecord` struct and opaque handles from `include/`.
-2. Do not edit another member's `.c` or `.h` file without coordinating.
-3. Test your module on its own before integration (`tests/test_<module>.c`).
-4. Every public function must be declared in its module header under `include/`.
-5. Work on your own branch. Do not push unfinished or untested code to `main`.
-6. Tell the group when your module is ready for integration.
-7. Binary search requires data sorted by `student_id`; raw unsorted arrays return `SEARCH_ERR_UNSORTED`.
+Loading validates the whole file before replacing the catalog. An empty file
+starts an empty roster. An unreadable or invalid file stops startup and leaves
+the input unchanged. A save first writes `data/attendance.txt.new` and then
+replaces the roster. If a previous partial save exists, compare it with the
+original before moving it aside. Windows uses the system file replacement API.
+The interface accepts names up to 63 bytes and course codes up to 11 bytes.
 
-### Git workflow
-
-```sh
-git checkout -b feature/search
-git add src/search.c include/search.h
-git commit -m "Add linear and binary search"
-git push -u origin feature/search
-```
-
-Before you start work each day: `git checkout main`, then `git pull`.
+The supplied menu sample uses the original attendance file. To test a modified
+roster, use a separate extracted copy so that the repeatable menu test can
+still find student 20260006 in the original sample.

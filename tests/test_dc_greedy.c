@@ -4,6 +4,24 @@
 #include "engine.h"
 
 int main(void) {
+    /* Expected ranges are written independently of both algorithms. */
+    const struct { const char *seq; AbsenceRunResult expected; } examples[] = {
+        {"",             {0, 0, 0}},
+        {"LPP",          {0, 0, 0}},
+        {"A",            {1, 0, 0}},
+        {"AALAAP",       {2, 0, 1}},
+        {"PAAAPAAAP",    {3, 1, 3}},
+        {"PPAAAALP",     {4, 2, 5}},
+        {"APPPAPPPAA",   {2, 8, 9}}
+    };
+    for (size_t i = 0; i < sizeof(examples)/sizeof(examples[0]); ++i) {
+        const char *s = examples[i].seq;
+        assert(absence_runs_equal(longest_absence_dc(s, strlen(s)), examples[i].expected));
+        assert(absence_runs_equal(longest_absence_greedy(s, strlen(s)), examples[i].expected));
+    }
+    assert(!absence_runs_equal((AbsenceRunResult){3,1,3}, (AbsenceRunResult){3,5,7}));
+    assert(!absence_runs_equal((AbsenceRunResult){3,1,3}, (AbsenceRunResult){3,1,4}));
+    assert(!absence_runs_equal((AbsenceRunResult){3,1,3}, (AbsenceRunResult){2,1,3}));
     const char *fixed[6] = {"", "P", "A", "AAAAAA", "AAPAAAPAA", "PAAAPAAAP"};
     for (int i = 0; i < 6; ++i) {
         size_t len = strlen(fixed[i]);

@@ -1,6 +1,11 @@
 #include <stddef.h>
 #include "engine.h"
 
+int absence_runs_equal(AbsenceRunResult a, AbsenceRunResult b) {
+    return a.max_len == b.max_len &&
+           a.start_index == b.start_index && a.end_index == b.end_index;
+}
+
 typedef struct RunInfo {
     size_t best_len;
     size_t best_start;
@@ -42,6 +47,7 @@ static RunInfo dc_solve(const char *seq, size_t lo, size_t hi) {
     out.best_len = left.best_len;
     out.best_start = left.best_start;
 
+    /* The optimum lies wholly on one side or crosses the midpoint. */
     pick_better(&out.best_len, &out.best_start,
                 left.suffix_len + right.prefix_len, mid - left.suffix_len);
     pick_better(&out.best_len, &out.best_start,
@@ -77,6 +83,7 @@ AbsenceRunResult longest_absence_greedy(const char *seq, size_t n) {
                 cur_start = i;
             }
             cur_len++;
+            /* Strict improvement preserves the earliest run on ties. */
             if (cur_len > res.max_len) {
                 res.max_len = cur_len;
                 res.start_index = cur_start;

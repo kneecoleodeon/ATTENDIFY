@@ -1,6 +1,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
+#include <limits.h>
 #include "engine.h"
 
 typedef struct TestStats {
@@ -337,6 +339,61 @@ static int run_tests(void) {
     return (st.failed == 0) ? 0 : 1;
 }
 
+static void print_streak(const char *method, AbsenceRunResult result) {
+    if (result.max_len == 0) {
+        printf("  %-20s %8zu %9s %9s\n", method, result.max_len, "-", "-");
+    } else {
+        printf("  %-20s %8zu %9zu %9zu\n", method, result.max_len,
+               result.start_index, result.end_index);
+    }
+}
+
+/* Each method receives the same unmodified sequence. Never substitute one
+   answer for the other, even if an implementation fails a comparison. */
+static int show_streaks(const char *seq, size_t len) {
+    AbsenceRunResult dc = longest_absence_dc(seq, len);
+    AbsenceRunResult greedy = longest_absence_greedy(seq, len);
+    int same = absence_runs_equal(dc, greedy);
+    puts("  Longest absence streak (zero-based, inclusive)");
+    printf("  %-20s %8s %9s %9s\n", "Method", "Length", "Start", "End");
+    print_streak("Divide and conquer", dc);
+    print_streak("Greedy", greedy);
+    puts(same ? "  MATCH" : "  MISMATCH - check both results");
+    return same;
+}
+
+static int demo_same_date_edits(void) {
+    AttendanceRecord ite14 = {20260006, "Demo Student", "ITE14", 20260122, 'A'};
+    AttendanceRecord math = {20260006, "Demo Student", "MATH", 20260122, 'P'};
+    AttendanceCatalog *cat = catalog_create(2);
+    puts("9. Same-date sessions for student 20260006 on 2026-01-22 (scratch data).");
+    if (!cat) {
+        fputs("   Could not create the scratch catalog.\n", stderr);
+        return 0;
+    }
+
+    int added = catalog_add(cat, &ite14) == 0 && catalog_add(cat, &math) == 0;
+    if (added) puts("   Before edits: ITE14=A, MATH=P.");
+    math.status = 'L';
+    int updated = added &&
+        catalog_update(cat, math.student_id, math.date_yyyymmdd, math.course_code, &math) == 0 &&
+        catalog_get_count(cat) == 2 &&
+        strcmp(catalog_get_course(cat, 0), ite14.course_code) == 0 &&
+        catalog_get_status(cat, 0) == 'A' &&
+        strcmp(catalog_get_course(cat, 1), math.course_code) == 0 &&
+        catalog_get_status(cat, 1) == 'L';
+    if (updated) puts("   Updated MATH from P to L. ITE14 stayed A.");
+
+    int deleted = updated &&
+        catalog_delete(cat, math.student_id, math.date_yyyymmdd, math.course_code) == 0 &&
+        catalog_get_count(cat) == 1 &&
+        strcmp(catalog_get_course(cat, 0), ite14.course_code) == 0 &&
+        catalog_get_status(cat, 0) == 'A';
+    puts(deleted ? "   Deleted MATH. ITE14 stayed A. PASS" : "   Same-date edit check failed.");
+    catalog_destroy(cat);
+    return deleted;
+}
+
 static int run_demo(void) {
     printf("=== Student Attendance Tracker End-to-End Demo ===\n");
     AttendanceCatalog *cat = catalog_generate(1000, DATA_ORDER_RANDOM, DEFAULT_RNG_SEED);
@@ -392,34 +449,36 @@ static int run_demo(void) {
 
     char statuses[64];
     size_t st_len = 0;
-    catalog_extract_student_statuses(cat, target_id, statuses, sizeof(statuses), &st_len);
-    AbsenceRunResult dc_r = longest_absence_dc(statuses, st_len);
-    AbsenceRunResult gr_r = longest_absence_greedy(statuses, st_len);
-    printf("8. Student %d status timeline (%zu sessions): \"%s\"\n"
-           "   Longest consecutive absences: D&C=%zu [%zu..%zu], Greedy=%zu [%zu..%zu].\n",
-           target_id, st_len, statuses,
-           dc_r.max_len, dc_r.start_index, dc_r.end_index,
-           gr_r.max_len, gr_r.start_index, gr_r.end_index);
+    if (catalog_extract_student_statuses(cat, target_id, statuses, sizeof(statuses), &st_len) != 0 ||
+        st_len == 0) {
+        hash_destroy(ht);
+        catalog_destroy(cat);
+        return 1;
+    }
+    printf("8. Student %d status timeline (%zu sessions): \"%s\"\n", target_id, st_len, statuses);
+    int same = show_streaks(statuses, st_len);
 
     hash_destroy(ht);
     catalog_destroy(cat);
-    printf("=== Demo complete ===\n");
-    return 0;
+    int same_date_edits = demo_same_date_edits();
+    return same && same_date_edits ? 0 : 1;
 }
 
 static int read_line(const char *prompt, char *buf, size_t size) {
-    printf("%s", prompt);
-    if (fgets(buf, (int)size, stdin) == NULL) {
-        buf[0] = '\0';
-        return 0;
-    }
-    if (strchr(buf, '\n') == NULL) {
-        int ch;
-        while ((ch = getchar()) != '\n' && ch != EOF) {
+    for (;;) {
+        printf("%s", prompt);
+        if (!fgets(buf, (int)size, stdin)) { buf[0] = 0; return 0; }
+        if (!strchr(buf, '\n')) {
+            int ch = getchar();
+            if (ch != EOF && ch != '\n') {
+                while ((ch=getchar()) != '\n' && ch != EOF) {}
+                puts("Field too long. Re-enter the value.");
+                continue;
+            }
         }
+        buf[strcspn(buf, "\r\n")] = 0;
+        return 1;
     }
-    buf[strcspn(buf, "\r\n")] = '\0';
-    return 1;
 }
 
 static int read_int(const char *prompt, int *out) {
@@ -429,8 +488,9 @@ static int read_int(const char *prompt, int *out) {
         if (!read_line(prompt, buf, sizeof(buf))) {
             return 0;
         }
+        errno = 0;
         long v = strtol(buf, &end, 10);
-        if (end != buf && *end == '\0') {
+        if (!errno && v >= INT_MIN && v <= INT_MAX && end != buf && *end == '\0') {
             *out = (int)v;
             return 1;
         }
@@ -451,17 +511,6 @@ static int read_choice(const char *prompt, int min, int max) {
     }
 }
 
-static void sanitize_field(char *s, const char *fallback) {
-    for (char *p = s; *p != '\0'; ++p) {
-        if (*p == '|') {
-            *p = ' ';
-        }
-    }
-    if (s[0] == '\0') {
-        strcpy(s, fallback);
-    }
-}
-
 static int read_new_record(AttendanceRecord *r) {
     memset(r, 0, sizeof(*r));
     if (!read_int("  Student ID       : ", &r->student_id) ||
@@ -474,13 +523,15 @@ static int read_new_record(AttendanceRecord *r) {
     if (!read_line("  Status (P/A/L)   : ", sbuf, sizeof(sbuf))) {
         return 0;
     }
-    sanitize_field(r->name, "Unknown");
-    sanitize_field(r->course_code, "ITE14");
     char st = sbuf[0];
     if (st == 'p' || st == 'a' || st == 'l') {
         st = (char)(st - ('a' - 'A'));
     }
-    r->status = (st == 'P' || st == 'A' || st == 'L') ? st : 'P';
+    if (strlen(sbuf)!=1 || (st!='P' && st!='A' && st!='L')) {
+        puts("Invalid status. Enter P, A or L.");
+        return 0;
+    }
+    r->status = st;
     return 1;
 }
 
@@ -505,27 +556,28 @@ static void attendance_menu(AttendanceCatalog **cat_ptr) {
                 printf("Input cancelled.\n");
                 continue;
             }
-            printf(catalog_add(*cat_ptr, &r) == 0 ? "Record added.\n" : "Failed to add record.\n");
-        } else if (choice == 3) {
+            puts(catalog_add(*cat_ptr, &r) == 0 ? "Record added." : "Cannot add. Check ID, date, fields and duplicate sessions.");
+        } else if (choice == 3 || choice == 4) {
             int sid = 0, dt = 0;
+            AttendanceRecord r;
+            char course_code[sizeof r.course_code];
             if (!read_int("  Target Student ID    : ", &sid) ||
-                !read_int("  Target Date YYYYMMDD : ", &dt)) {
+                !read_int("  Target Date YYYYMMDD : ", &dt) ||
+                !read_line("  Target Course Code   : ", course_code, sizeof course_code)) {
                 printf("Input cancelled.\n");
                 continue;
             }
-            AttendanceRecord r;
+            if (choice == 4) {
+                puts(catalog_delete(*cat_ptr, sid, dt, course_code) == 0
+                     ? "Record deleted." : "Record not found.");
+                continue;
+            }
             if (!read_new_record(&r)) {
                 printf("Input cancelled.\n");
                 continue;
             }
-            printf(catalog_update(*cat_ptr, sid, dt, &r) == 0
-                   ? "Record updated.\n" : "Record not found.\n");
-        } else if (choice == 4) {
-            int sid = 0, dt = 0;
-            read_int("  Target Student ID    : ", &sid);
-            read_int("  Target Date YYYYMMDD : ", &dt);
-            printf(catalog_delete(*cat_ptr, sid, dt) == 0
-                   ? "Record deleted.\n" : "Record not found.\n");
+            printf(catalog_update(*cat_ptr, sid, dt, course_code, &r) == 0
+                   ? "Record updated.\n" : "Record missing, invalid or duplicate.\n");
         } else if (choice == 5) {
             AttendanceCatalog *gen = catalog_generate(1000, DATA_ORDER_RANDOM, DEFAULT_RNG_SEED);
             if (gen) {
@@ -552,10 +604,11 @@ static void search_menu(AttendanceCatalog *cat) {
 
         if (choice == 1) {
             int q = 1;
-            read_int("  Expected number of queries: ", &q);
+            if (!read_int("  Expected number of queries: ", &q)) return;
+            if (q < 0) { puts("Query count cannot be negative."); continue; }
             size_t n = catalog_get_count(cat);
             int sorted = catalog_get_sorted_hint(cat) ? 1 : 0;
-            SearchStrategy s = decide_search_strategy(n, sorted, (size_t)(q > 0 ? q : 1), 0.0);
+            SearchStrategy s = decide_search_strategy(n, sorted, (size_t)q, 0.0);
             printf("Recommended strategy for n=%zu, sorted=%s, q=%d -> %s\n",
                    n, sorted ? "yes" : "no", q, search_strategy_name(s));
         } else if (choice == 2 || choice == 3) {
@@ -619,7 +672,10 @@ static void sort_menu(AttendanceCatalog *cat) {
                 SORT_HEAP, SORT_QUICK
             };
             CmpCtx ctx;
-            catalog_sort(cat, algos[choice - 1], &ctx);
+            if (catalog_sort(cat, algos[choice - 1], &ctx)) {
+                puts("Sort failed. Check available memory.");
+                continue;
+            }
             printf("%s completed: comps=%llu, moves=%llu, swaps=%llu, time=%.3f ms\n",
                    sort_algo_name(algos[choice - 1]),
                    (unsigned long long)ctx.comparisons,
@@ -635,7 +691,11 @@ static void hash_menu(const AttendanceCatalog *cat) {
     if (!ht) {
         return;
     }
-    catalog_populate_hash(cat, ht);
+    if (catalog_populate_hash(cat, ht) != HASH_OK) {
+        hash_destroy(ht);
+        puts("Unable to populate the directory.");
+        return;
+    }
 
     int choice;
     do {
@@ -666,10 +726,13 @@ static void hash_menu(const AttendanceCatalog *cat) {
             printf(rc == HASH_OK ? "Deleted (%llu probes).\n" : "Not found (%llu probes).\n",
                    (unsigned long long)probes);
         } else if (choice == 3) {
-            hash_destroy(ht);
-            ht = hash_create(128, true);
-            if (ht) {
-                catalog_populate_hash(cat, ht);
+            HashTable *next = hash_create(128, true);
+            if (!next || catalog_populate_hash(cat, next) != HASH_OK) {
+                hash_destroy(next);
+                puts("Rebuild failed. Original directory retained.");
+            } else {
+                hash_destroy(ht);
+                ht = next;
                 printf("Rebuilt hash table.\n");
             }
         }
@@ -680,21 +743,20 @@ static void hash_menu(const AttendanceCatalog *cat) {
 
 static void absence_menu(const AttendanceCatalog *cat) {
     int sid = 0;
-    read_int("\nEnter Student ID to inspect consecutive absences: ", &sid);
-
-    char seq[256];
+    if (!read_int("\nEnter Student ID to inspect consecutive absences: ", &sid)) return;
+    /* Even if all rows belong to one student, keep the entire history. */
+    size_t capacity = catalog_get_count(cat) + 1;
+    char *seq = malloc(capacity);
     size_t len = 0;
-    catalog_extract_student_statuses(cat, sid, seq, sizeof(seq), &len);
-    if (len == 0) {
+    if (!seq || catalog_extract_student_statuses(cat, sid, seq, capacity, &len) != 0) {
+        fputs("Could not read the attendance timeline.\n", stderr);
+    } else if (len == 0) {
         printf("No attendance sessions found for student %d.\n", sid);
-        return;
+    } else {
+        printf("Student %d timeline (%zu sessions): \"%s\"\n", sid, len, seq);
+        show_streaks(seq, len);
     }
-
-    AbsenceRunResult dc = longest_absence_dc(seq, len);
-    AbsenceRunResult gr = longest_absence_greedy(seq, len);
-    printf("Student %d timeline (%zu sessions): \"%s\"\n", sid, len, seq);
-    printf("  Divide & Conquer : max_len=%zu [%zu..%zu]\n", dc.max_len, dc.start_index, dc.end_index);
-    printf("  Greedy           : max_len=%zu [%zu..%zu]\n", gr.max_len, gr.start_index, gr.end_index);
+    free(seq);
 }
 
 static void print_main_menu(void) {
@@ -722,15 +784,12 @@ static int run_interactive_menu(void) {
     }
 
     int loaded = catalog_load_file(cat, ATTENDANCE_FILE);
-    if (loaded > 0) {
+    if (loaded >= 0) {
         printf("Loaded %d attendance record(s) from %s\n", loaded, ATTENDANCE_FILE);
     } else {
-        printf("Could not load %s. Generating 100 sample records.\n", ATTENDANCE_FILE);
+        fprintf(stderr,"Could not load %s. Original file left unchanged.\n", ATTENDANCE_FILE);
         catalog_destroy(cat);
-        cat = catalog_generate(100, DATA_ORDER_RANDOM, DEFAULT_RNG_SEED);
-        if (!cat) {
-            return 1;
-        }
+        return 1;
     }
 
     int choice;
@@ -743,26 +802,30 @@ static int run_interactive_menu(void) {
             case 3: sort_menu(cat);        break;
             case 4: hash_menu(cat);        break;
             case 5: absence_menu(cat);     break;
-            case 6: bench_run_all("results"); break;
+            case 6:
+                if (bench_run_all("results") != 0) fputs("Benchmark failed.\n", stderr);
+                break;
             case 7: run_tests();           break;
             default: break;
         }
     } while (choice != 8);
 
+    int save_failed = 0;
     char ans[16];
     if (read_line("Save attendance changes to file? (y/n): ", ans, sizeof(ans)) &&
         (ans[0] == 'y' || ans[0] == 'Y')) {
-        printf(catalog_save_file(cat, ATTENDANCE_FILE) == 0
+        save_failed = catalog_save_file(cat, ATTENDANCE_FILE) != 0;
+        printf(!save_failed
                ? "Saved to %s\n" : "Could not save to %s\n", ATTENDANCE_FILE);
     }
 
     catalog_destroy(cat);
     printf("Goodbye!\n");
-    return 0;
+    return save_failed;
 }
 
 static void print_usage(const char *prog) {
-    printf("Usage: %s [--menu | --demo | --test | --bench | --bench-search | --all | --help]\n"
+    printf("Usage: %s [--menu | --demo | --test | --bench | --bench-search | --bench-streaks | --all | --help]\n"
            "  (default with no flags runs --menu)\n", prog);
 }
 
@@ -777,6 +840,8 @@ int main(int argc, char **argv) {
         rc = run_demo();
     } else if (strcmp(argv[1], "--bench") == 0) {
         rc = (bench_run_all("results") == 0) ? 0 : 1;
+    } else if (strcmp(argv[1], "--bench-streaks") == 0) {
+        rc = bench_dc_vs_greedy("results/dc_vs_greedy.csv") == 0 ? 0 : 1;
     } else if (strcmp(argv[1], "--bench-search") == 0) {
         rc = (bench_run_search_only("results/search_breakeven.csv") == 0) ? 0 : 1;
     } else if (strcmp(argv[1], "--all") == 0) {

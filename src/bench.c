@@ -77,7 +77,11 @@ static double time_sort_us(SortAlgo algo, const AttendanceRecord *base, size_t n
         }
         clock_t t0 = clock();
         for (size_t b = 0; b < batch; ++b) {
-            run_sort_dispatch(algo, bufs + b * n, n, &tmp);
+            if (run_sort_dispatch(algo, bufs + b * n, n, &tmp) != 0) {
+                free(bufs);
+                *out_runs = 0;
+                return 0.0;
+            }
             g_bench_sink ^= (uint64_t)bufs[b * n].student_id;
         }
         total_ticks += clock() - t0;
@@ -134,7 +138,7 @@ static int bench_sort_metrics(const char *csv_path) {
             AttendanceRecord *base = extract_records(cat, &cnt);
             catalog_destroy(cat);
             AttendanceRecord *work = (AttendanceRecord *)malloc(n * sizeof(AttendanceRecord));
-            if (!base || !work) {
+            if (!base || !work || cnt != n) {
                 free(base);
                 free(work);
                 fclose(fp);
@@ -145,8 +149,11 @@ static int bench_sort_metrics(const char *csv_path) {
                 SortAlgo algo = algos[ai];
                 memcpy(work, base, n * sizeof(AttendanceRecord));
                 CmpCtx ctx;
-                run_sort_dispatch(algo, work, n, &ctx);
-                int ok = is_sorted_by_id_date(work, n) ? 1 : 0;
+                int ok = run_sort_dispatch(algo, work, n, &ctx) == 0 && is_sorted_by_id_date(work, n);
+                if (!ok) {
+                    free(work); free(base); fclose(fp);
+                    return -1;
+                }
 
                 size_t batch = 4;
                 if (n <= 1000) {
@@ -159,6 +166,10 @@ static int bench_sort_metrics(const char *csv_path) {
 
                 size_t runs = 0;
                 double ms = time_sort_us(algo, base, n, batch, 120.0, &runs) / 1000.0;
+                if (!runs) {
+                    free(work); free(base); fclose(fp);
+                    return -1;
+                }
 
                 fprintf(fp, "%s,%s,%zu,%.6f,%llu,%llu,%llu,%d,%zu\n",
                         sort_algo_name(algo), data_order_name(ord), n, ms,
@@ -175,8 +186,8 @@ static int bench_sort_metrics(const char *csv_path) {
         }
     }
 
-    fclose(fp);
-    return 0;
+    int error = ferror(fp);
+    return fclose(fp) || error ? -1 : 0;
 }
 
 typedef struct SearchRow {
@@ -206,7 +217,7 @@ static int bench_search_breakeven(const char *csv_path) {
         AttendanceRecord *arr_r = extract_records(cat_r, &n_r);
         catalog_destroy(cat_s);
         catalog_destroy(cat_r);
-        if (!arr_s || !arr_r) {
+        if (!arr_s || !arr_r || n_s != n || n_r != n) {
             free(arr_s);
             free(arr_r);
             return -1;
@@ -222,9 +233,17 @@ static int bench_search_breakeven(const char *csv_path) {
         for (size_t q = 0; q < Q_SET; ++q) {
             size_t idx = 0;
             uint64_t c = 0;
-            linear_search_id(arr_s, n, targets[q], &idx, &c);
+            size_t other = 0;
+            if (linear_search_id(arr_s, n, targets[q], &idx, &c) != SEARCH_OK) {
+                free(arr_s); free(arr_r); return -1;
+            }
             lin_comps_sum += c;
-            binary_search_id_presorted(arr_s, n, targets[q], &idx, &c);
+            if (binary_search_id_presorted(arr_s,n,targets[q],&other,&c) != SEARCH_OK ||
+                idx != other ||
+                binary_search_id_recursive_presorted(arr_s,n,targets[q],&other,NULL) != SEARCH_OK ||
+                idx != other) {
+                free(arr_s); free(arr_r); return -1;
+            }
             bin_comps_sum += c;
         }
 
@@ -235,6 +254,7 @@ static int bench_search_breakeven(const char *csv_path) {
         size_t sort_batch = (n <= 128) ? 256 : ((n <= 1000) ? 64 : ((n <= 10000) ? 16 : 4));
         size_t sort_runs = 0;
         double sort_us = time_sort_us(SORT_QUICK, arr_r, n, sort_batch, 120.0, &sort_runs);
+        if (!sort_runs) { free(arr_s); free(arr_r); return -1; }
 
         size_t q_star = 0;
         if (lin_us > bin_iter_us) {
@@ -324,11 +344,11 @@ static int bench_search_breakeven(const char *csv_path) {
                rows[i].binary_rec_us, rows[i].sort_us, rows[i].breakeven_q);
     }
 
-    fclose(fp);
-    return 0;
+    int error = ferror(fp);
+    return fclose(fp) || error ? -1 : 0;
 }
 
-static double measure_hash_queries(const HashTable *ht, int base_id, size_t count,
+static double measure_hash_queries(const HashTable *ht, int base_id, size_t count, int expected,
                                    clock_t min_ticks, double *out_avg_probes, uint64_t *out_max_probes) {
     if (count == 0) {
         *out_avg_probes = 0.0;
@@ -340,7 +360,8 @@ static double measure_hash_queries(const HashTable *ht, int base_id, size_t coun
     for (size_t i = 0; i < count; ++i) {
         uint64_t p = 0;
         AttendanceRecord out;
-        hash_find(ht, base_id + (int)i, &out, &p);
+        if (hash_find(ht, base_id + (int)i, &out, &p) != expected ||
+            (expected == HASH_OK && out.student_id != base_id + (int)i)) return -1.0;
         sum += p;
         if (p > max_p) {
             max_p = p;
@@ -404,8 +425,11 @@ static int bench_hash_load(const char *csv_path) {
 
         double avg_hit = 0.0, avg_miss = 0.0;
         uint64_t max_hit = 0, max_miss = 0;
-        double hit_us = measure_hash_queries(ht, 20260001, n_ins, min_ticks, &avg_hit, &max_hit);
-        double miss_us = measure_hash_queries(ht, 50000001, 10000, min_ticks, &avg_miss, &max_miss);
+        double hit_us = measure_hash_queries(ht, 20260001, n_ins, HASH_OK, min_ticks, &avg_hit, &max_hit);
+        double miss_us = measure_hash_queries(ht, 50000001, 10000, HASH_NOT_FOUND, min_ticks, &avg_miss, &max_miss);
+        if (hit_us < 0 || miss_us < 0) {
+            hash_destroy(ht); fclose(fp); return -1;
+        }
 
         double a = hash_get_load_factor(ht);
         double theo_hit = 0.5 * (1.0 + 1.0 / (1.0 - a));
@@ -421,8 +445,8 @@ static int bench_hash_load(const char *csv_path) {
         hash_destroy(ht);
     }
 
-    fclose(fp);
-    return 0;
+    int error = ferror(fp);
+    return fclose(fp) || error ? -1 : 0;
 }
 
 typedef AbsenceRunResult (*AbsenceFn)(const char *, size_t);
@@ -444,12 +468,14 @@ static double time_absence_us(AbsenceFn fn, const char *seq, size_t n,
     return (1000000.0 * (double)(t1 - t0) / (double)CLOCKS_PER_SEC) / (double)runs;
 }
 
-static int bench_dc_vs_greedy(const char *csv_path) {
+int bench_dc_vs_greedy(const char *csv_path) {
     FILE *fp = fopen(csv_path, "w");
     if (!fp) {
         return -1;
     }
-    fprintf(fp, "pattern,n,dc_max_len,greedy_max_len,match,dc_time_us,greedy_time_us,speedup_greedy_vs_dc,runs_averaged\n");
+    fprintf(fp, "pattern,n,dc_max_len,greedy_max_len,match,dc_time_us,greedy_time_us,"
+                "speedup_greedy_vs_dc,runs_averaged,dc_start,dc_end,greedy_start,greedy_end\n");
+    int all_match = 1;
 
     const size_t sizes[5] = {1000, 10000, 50000, 100000, 500000};
     const char *patterns[2] = {"realistic_20pct_A", "all_absent_100pct_A"};
@@ -476,9 +502,8 @@ static int bench_dc_vs_greedy(const char *csv_path) {
 
             AbsenceRunResult r_dc = longest_absence_dc(seq, n);
             AbsenceRunResult r_gr = longest_absence_greedy(seq, n);
-            int match = (r_dc.max_len == r_gr.max_len &&
-                         r_dc.start_index == r_gr.start_index &&
-                         r_dc.end_index == r_gr.end_index) ? 1 : 0;
+            int match = absence_runs_equal(r_dc, r_gr);
+            if (!match) all_match = 0;
 
             size_t runs_dc = 0, runs_gr = 0;
             double dc_us = time_absence_us(longest_absence_dc, seq, n, min_ticks, &runs_dc);
@@ -486,18 +511,24 @@ static int bench_dc_vs_greedy(const char *csv_path) {
             double speedup = (gr_us > 0.0) ? (dc_us / gr_us) : 0.0;
             size_t min_runs = (runs_dc < runs_gr) ? runs_dc : runs_gr;
 
-            fprintf(fp, "%s,%zu,%zu,%zu,%d,%.4f,%.4f,%.3f,%zu\n",
+            fprintf(fp, "%s,%zu,%zu,%zu,%d,%.4f,%.4f,%.3f,%zu,%zu,%zu,%zu,%zu\n",
                     patterns[pi], n, r_dc.max_len, r_gr.max_len, match,
-                    dc_us, gr_us, speedup, min_runs);
-            printf("  [dc_greedy] %-19s n=%-6zu len=%-6zu match=%d dc=%.3f us greedy=%.3f us (%.2fx)\n",
-                   patterns[pi], n, r_dc.max_len, match, dc_us, gr_us, speedup);
+                    dc_us, gr_us, speedup, min_runs,
+                    r_dc.start_index, r_dc.end_index, r_gr.start_index, r_gr.end_index);
+            printf("  %-19s n=%zu   %s\n"
+                   "    D&C     %zu [%zu..%zu]   %.3f us\n"
+                   "    Greedy  %zu [%zu..%zu]   %.3f us\n",
+                   patterns[pi], n, match ? "MATCH" : "MISMATCH",
+                   r_dc.max_len, r_dc.start_index, r_dc.end_index, dc_us,
+                   r_gr.max_len, r_gr.start_index, r_gr.end_index, gr_us);
 
             free(seq);
         }
     }
 
-    fclose(fp);
-    return 0;
+    int io_error = ferror(fp);
+    if (fclose(fp) != 0 || io_error) return -1;
+    return all_match ? 0 : -1;
 }
 
 int bench_run_all(const char *results_dir) {

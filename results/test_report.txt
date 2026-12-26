@@ -1,0 +1,99 @@
+ATTENDIFY  |  Automated verification  |  2026-12-26T15:00:14+00:00
+GCC 14.2.0  C99, -O2, -Wall, -Wextra, -Wpedantic, -Werror
+
+test_dc_greedy
+All dc_greedy tests passed.
+
+test_hash
+All hash tests passed.
+
+test_integration
+PASS  ID range 1..3, hash date 20240229, file reload, streak LAA = 2 [1..2].
+PASS  Eight invalid imports rejected with the original catalog preserved.
+PASS  Directory deletion and the 235/236 default search decision.
+
+test_record
+All record tests passed.
+
+test_search
+All search tests passed.
+
+test_sort
+All sort tests passed.
+
+All six C suites passed. Invalid inputs in test_integration are intentional.
+=== Running Attendance Tracker Verification Suite ===
+[PASS] catalog_create produces empty opaque catalog
+[PASS] catalog_add inserts records and resizes dynamically
+[PASS] catalog accessor functions return expected field values
+[PASS] catalog_extract_student_statuses orders student sessions chronologically
+[PASS] catalog_generate is reproducible with fixed seed
+[PASS] catalog_generate reverse order mirrors sorted order exactly
+[PASS] search edge case: empty array returns SEARCH_NOT_FOUND
+[PASS] search edge case: single element hit and miss
+[PASS] search edge case: first and last elements found
+[PASS] search edge case: duplicate student_ids return first index and full session count
+[PASS] search edge case: missing keys (low/mid/high) return SEARCH_NOT_FOUND
+[PASS] linear_search_name locates matching name and reports missing name
+[PASS] binary_search rejects unsorted raw array with SEARCH_ERR_UNSORTED
+[PASS] catalog_binary_search_id rejects unsorted catalog with SEARCH_ERR_UNSORTED
+[PASS] catalog_linear_search_id succeeds on unsorted catalog
+[PASS] decide_search_strategy selects LINEAR, BINARY, and BINARY_AFTER_SORT appropriately
+[PASS] all 5 sorts pass empty, 1-element, and secondary-date edge cases
+[PASS] all 5 sorts pass n=1000 across random/sorted/reverse with multiset preservation
+[PASS] hash empty-table find and delete return HASH_NOT_FOUND
+[PASS] fixed-capacity hash table inserts 7 keys and reports HASH_ERR_FULL when full
+[PASS] hash_insert updates existing student_id in place even when table is full
+[PASS] hash_delete tombstones preserve probe chains for remaining keys
+[PASS] hash_insert reclaims tombstones cleanly
+[PASS] auto-resizing hash table populates 100 unique students from 1000-record catalog
+[PASS] D&C and Greedy match brute-force on empty/single/tie/crossing cases
+[PASS] D&C and Greedy match brute-force across 2,000 random sequences (n <= 20)
+=== Test Summary: 26 passed, 0 failed ===
+=== Student Attendance Tracker End-to-End Demo ===
+1. Generated 1000 random attendance records (seed=20260414).
+2. Binary search on unsorted catalog -> ERROR_UNSORTED_INPUT (code=-2).
+3. Decision framework (n=1000, unsorted): q=1 -> LINEAR | q=500 -> BINARY_AFTER_SORT.
+4. Sorted via quick_sort: comps=12032, moves=8460, swaps=2614, time=1.000 ms.
+5. Binary search range for student 20260042 -> OK (first_idx=410, sessions=10, comps=21).
+6. Hash lookup for student 20260042 -> FOUND (name="Isaac Urbano #0041", course=CS101, probes=1, load=0.380).
+7. After hash_delete(20260042): lookup -> NOT_FOUND (tombstones=1).
+8. Student 20260042 status timeline (10 sessions): "PPAPPPPLPA"
+  Longest absence streak (zero-based, inclusive)
+  Method                 Length     Start       End
+  Divide and conquer          1         2         2
+  Greedy                      1         2         2
+  MATCH
+9. Same-date sessions for student 20260006 on 2026-01-22 (scratch data).
+   Before edits: ITE14=A, MATH=P.
+   Updated MATH from P to L. ITE14 stayed A.
+   Deleted MATH. ITE14 stayed A. PASS
+Record bytes: 88
+inserted,insert_mean,hit_mean,miss_mean,deleted,delete_mean,final_tombstones
+4095,1.1600,1.1600,1.3802,2048,1.1660,0
+8191,1.4955,1.4955,2.4740,4096,1.4993,0
+12286,2.4689,2.4689,8.2978,6143,2.4833,0
+14743,4.8994,4.8994,42.3543,7372,5.0541,0
+All 9841 sequences of length 0 through 8 agree.
+n,sorted_one_query,first_strict_win_on_unsorted_within_1000_queries
+16,LINEAR,0
+24,BINARY,261
+32,BINARY,150
+64,BINARY,122
+128,BINARY,141
+500,BINARY,107
+1000,BINARY,236
+5000,BINARY,297
+10000,BINARY,255
+50000,BINARY,76
+100000,BINARY,69
+PASS  Supplemental verification matches the report evidence.
+PASS  Missing file, bad dates, trailing characters, duplicates, NUL and long rows.
+PASS  Empty roster stays empty. Duplicate and invalid status cannot alter attendance.
+PASS  Lowercase input, save, reload and protection on failed save.
+PASS  Same-date course update and delete, missing course, and duplicate update.
+PASS   Sample, tie, midpoint crossing, no absences and 300 sessions in reverse order
+PASS   All ten reruns agree on length, start and end with the report evidence
+--test [MEM_AUDIT] allocs=90 frees=90 peak_bytes=352128 leaked_blocks=0 leaked_bytes=0 bad_frees=0 canary_errors=0
+--demo [MEM_AUDIT] allocs=8 frees=8 peak_bytes=124320 leaked_blocks=0 leaked_bytes=0 bad_frees=0 canary_errors=0
+PASS  All automated checks finished successfully.

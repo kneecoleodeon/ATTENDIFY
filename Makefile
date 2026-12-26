@@ -38,6 +38,9 @@ tests/test_hash: tests/test_hash.c src/hash.c src/data_gen.c src/search.c src/so
 tests/test_dc_greedy: tests/test_dc_greedy.c src/dc_greedy.c $(HDRS)
 	$(CC) $(CFLAGS) tests/test_dc_greedy.c src/dc_greedy.c -o $@
 
+tests/test_integration: tests/test_integration.c $(filter-out src/main.c,$(SRCS)) $(HDRS)
+	$(CC) $(CFLAGS) $< $(filter-out src/main.c,$(SRCS)) -o $@
+
 test: $(TARGET) $(TEST_BINS)
 	@for t in $(TEST_BINS); do echo "== $$t"; ./$$t || exit 1; done
 	./$(TARGET) --test
