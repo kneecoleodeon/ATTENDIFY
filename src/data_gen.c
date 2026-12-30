@@ -27,7 +27,7 @@ static uint64_t xorshift64star(uint64_t *state) {
 
 static size_t build_2026_weekdays(int *out_dates, size_t max_dates) {
     static const int mdays[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-    int dow = 4; /* 2026-01-01 is Thursday */
+    int dow = 4;
     size_t n = 0;
 
     for (int m = 1; m <= 12 && n < max_dates; ++m) {
@@ -114,7 +114,6 @@ static int compare_ptrs(const void *p, const void *q) {
     return compare_sessions(*(const AttendanceRecord *const *)p, *(const AttendanceRecord *const *)q);
 }
 
-/* Sort pointers only. A successful import must preserve the file's row order. */
 static int unique_sessions(const AttendanceCatalog *cat) {
     if (cat->count < 2) return 1;
     const AttendanceRecord **index = malloc(cat->count * sizeof(*index));
@@ -292,6 +291,7 @@ static int parse_record(char *line, AttendanceRecord *rec) {
     return valid_record(rec) ? 0 : -1;
 }
 
+// Validate attendance records before replacing the catalog
 int catalog_load_file(AttendanceCatalog *cat, const char *path) {
     if (!cat || !path) return -1;
     FILE *fp = fopen(path, "rb");
@@ -337,11 +337,11 @@ int catalog_load_file(AttendanceCatalog *cat, const char *path) {
     return ok ? (int)cat->count : -1;
 }
 
+// Save the roster through a temporary file
 int catalog_save_file(const AttendanceCatalog *cat, const char *path) {
     if (!cat || !path) {
         return -1;
     }
-    /* Keep the previous file intact until the new write is complete. */
     char tmp[1024];
     int n = snprintf(tmp,sizeof tmp,"%s.new",path);
     if (n < 0 || (size_t)n >= sizeof tmp) return -1;
@@ -375,6 +375,7 @@ const char *data_order_name(DataOrder order) {
     }
 }
 
+// Generate attendance records for the benchmarks
 AttendanceCatalog *catalog_generate(size_t n, DataOrder order, uint64_t seed) {
     int weekdays[270];
     size_t num_weekdays = build_2026_weekdays(weekdays, sizeof(weekdays) / sizeof(weekdays[0]));
@@ -447,6 +448,7 @@ AttendanceCatalog *catalog_generate(size_t n, DataOrder order, uint64_t seed) {
     return cat;
 }
 
+// Build the absence timeline in date and course-code order
 int catalog_extract_student_statuses(const AttendanceCatalog *cat,
                                      int student_id,
                                      char *out_buf,
@@ -480,7 +482,6 @@ int catalog_extract_student_statuses(const AttendanceCatalog *cat,
     for (size_t i = 1; i < n; ++i) {
         const AttendanceRecord *key = sessions[i];
         size_t j = i;
-        /* The course breaks date ties even after an unstable catalog sort. */
         while (j > 0 && compare_sessions(sessions[j - 1], key) > 0) {
             sessions[j] = sessions[j - 1];
             j--;

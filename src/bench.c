@@ -116,6 +116,7 @@ static double time_search_us(SearchFn fn, const AttendanceRecord *arr, size_t n,
            / ((double)rounds * (double)q_count);
 }
 
+// Compare sorting time and operation counts across input orders
 static int bench_sort_metrics(const char *csv_path) {
     FILE *fp = fopen(csv_path, "w");
     if (!fp) {
@@ -201,6 +202,7 @@ typedef struct SearchRow {
     double binary_avg_comps;
 } SearchRow;
 
+// Measure the break-even point for sorting before binary search
 static int bench_search_breakeven(const char *csv_path) {
     static const size_t sizes[10] = {16, 32, 64, 128, 500, 1000, 5000, 10000, 50000, 100000};
     enum { Q_SET = 1024 };
@@ -388,6 +390,7 @@ static double measure_hash_queries(const HashTable *ht, int base_id, size_t coun
            / ((double)rounds * (double)count);
 }
 
+// Compare hash probe counts at different load factors
 static int bench_hash_load(const char *csv_path) {
     FILE *fp = fopen(csv_path, "w");
     if (!fp) {
@@ -468,6 +471,7 @@ static double time_absence_us(AbsenceFn fn, const char *seq, size_t n,
     return (1000000.0 * (double)(t1 - t0) / (double)CLOCKS_PER_SEC) / (double)runs;
 }
 
+// Compare streak results and runtimes for both algorithms
 int bench_dc_vs_greedy(const char *csv_path) {
     FILE *fp = fopen(csv_path, "w");
     if (!fp) {

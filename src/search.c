@@ -72,6 +72,7 @@ bool is_sorted_by_id_date(const AttendanceRecord *arr, size_t n) {
     return true;
 }
 
+// Linear search by student ID
 int linear_search_id(const AttendanceRecord *arr, size_t n, int student_id,
                      size_t *out_index, uint64_t *out_comparisons) {
     uint64_t comps = 0;
@@ -97,6 +98,7 @@ int linear_search_id(const AttendanceRecord *arr, size_t n, int student_id,
     return rc;
 }
 
+// Linear search by student name
 int linear_search_name(const AttendanceRecord *arr, size_t n, const char *name,
                        size_t *out_index, uint64_t *out_comparisons) {
     uint64_t comps = 0;
@@ -122,6 +124,7 @@ int linear_search_name(const AttendanceRecord *arr, size_t n, const char *name,
     return rc;
 }
 
+// Iterative binary search
 static size_t lower_bound_iter(const AttendanceRecord *arr, size_t n,
                                int student_id, uint64_t *comps) {
     size_t lo = 0;
@@ -138,6 +141,7 @@ static size_t lower_bound_iter(const AttendanceRecord *arr, size_t n,
     return lo;
 }
 
+// Recursive binary search
 static size_t lower_bound_rec(const AttendanceRecord *arr, size_t lo, size_t hi,
                               int student_id, uint64_t *comps) {
     if (lo >= hi) {
@@ -327,6 +331,7 @@ static void estimate_query_costs(size_t n, double *out_lin_us,
     *out_sort_us = g_search_cal.sort_us_per_nlogn * dn * lgn;
 }
 
+// Search strategy based on sort cost and expected lookups
 SearchStrategy decide_search_strategy(size_t n, int is_sorted,
                                       size_t expected_queries, double cost_of_sort) {
     if (n <= 1 || expected_queries == 0) {

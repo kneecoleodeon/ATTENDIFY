@@ -23,6 +23,7 @@ static void pick_better(size_t *best_len, size_t *best_start,
     }
 }
 
+// Divide and conquer compares the best left, right, and crossing runs
 static RunInfo dc_solve(const char *seq, size_t lo, size_t hi) {
     size_t len = hi - lo;
     if (len == 1) {
@@ -47,7 +48,6 @@ static RunInfo dc_solve(const char *seq, size_t lo, size_t hi) {
     out.best_len = left.best_len;
     out.best_start = left.best_start;
 
-    /* The optimum lies wholly on one side or crosses the midpoint. */
     pick_better(&out.best_len, &out.best_start,
                 left.suffix_len + right.prefix_len, mid - left.suffix_len);
     pick_better(&out.best_len, &out.best_start,
@@ -69,6 +69,7 @@ AbsenceRunResult longest_absence_dc(const char *seq, size_t n) {
     return res;
 }
 
+// Greedy scan keeps the earliest longest absence streak
 AbsenceRunResult longest_absence_greedy(const char *seq, size_t n) {
     AbsenceRunResult res = {0, 0, 0};
     if (!seq || n == 0) {
@@ -83,7 +84,6 @@ AbsenceRunResult longest_absence_greedy(const char *seq, size_t n) {
                 cur_start = i;
             }
             cur_len++;
-            /* Strict improvement preserves the earliest run on ties. */
             if (cur_len > res.max_len) {
                 res.max_len = cur_len;
                 res.start_index = cur_start;

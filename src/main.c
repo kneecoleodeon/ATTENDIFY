@@ -348,8 +348,7 @@ static void print_streak(const char *method, AbsenceRunResult result) {
     }
 }
 
-/* Each method receives the same unmodified sequence. Never substitute one
-   answer for the other, even if an implementation fails a comparison. */
+// Compare both streak results on the same timeline
 static int show_streaks(const char *seq, size_t len) {
     AbsenceRunResult dc = longest_absence_dc(seq, len);
     AbsenceRunResult greedy = longest_absence_greedy(seq, len);
@@ -434,6 +433,7 @@ static int demo_same_date_streak(void) {
     return ok;
 }
 
+// Demonstrate search, sorting, hashing, and absence streaks
 static int run_demo(void) {
     printf("=== Student Attendance Tracker End-to-End Demo ===\n");
     AttendanceCatalog *cat = catalog_generate(1000, DATA_ORDER_RANDOM, DEFAULT_RNG_SEED);
@@ -785,7 +785,6 @@ static void hash_menu(const AttendanceCatalog *cat) {
 static void absence_menu(const AttendanceCatalog *cat) {
     int sid = 0;
     if (!read_int("\nEnter Student ID to inspect consecutive absences: ", &sid)) return;
-    /* Even if all rows belong to one student, keep the entire history. */
     size_t capacity = catalog_get_count(cat) + 1;
     char *seq = malloc(capacity);
     size_t len = 0;
@@ -870,6 +869,7 @@ static void print_usage(const char *prog) {
            "  (default with no flags runs --menu)\n", prog);
 }
 
+// Run the project menu, demo, tests, or benchmarks
 int main(int argc, char **argv) {
     int rc = 0;
 

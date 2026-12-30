@@ -3,6 +3,7 @@
 #include <time.h>
 #include "engine.h"
 
+// Sorting measurements: comparisons, moves, swaps, and time
 void cmp_ctx_reset(CmpCtx *ctx) {
     if (ctx) {
         ctx->comparisons = 0;
@@ -50,6 +51,7 @@ static void swap_records(AttendanceRecord *a, AttendanceRecord *b, CmpCtx *ctx) 
     }
 }
 
+// Insertion sort
 int insertion_sort(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     if (!arr && n > 0) {
         return -1;
@@ -118,6 +120,7 @@ static void merge_sort_rec_impl(AttendanceRecord *arr, AttendanceRecord *tmp,
     merge_runs(arr, tmp, left, mid, right, c);
 }
 
+// Recursive merge sort
 int merge_sort_recursive(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     if (!arr && n > 0) {
         return -1;
@@ -140,6 +143,7 @@ int merge_sort_recursive(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     return 0;
 }
 
+// Iterative merge sort
 int merge_sort_iterative(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     if (!arr && n > 0) {
         return -1;
@@ -197,6 +201,7 @@ static void sift_down(AttendanceRecord *arr, size_t heap_size, size_t root, CmpC
     }
 }
 
+// Heap sort
 int heap_sort(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     if (!arr && n > 0) {
         return -1;
@@ -272,6 +277,7 @@ static void quick_sort_impl(AttendanceRecord *arr, size_t lo, size_t hi, CmpCtx 
     }
 }
 
+// Quicksort
 int quick_sort(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     if (!arr && n > 0) {
         return -1;

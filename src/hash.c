@@ -3,7 +3,7 @@
 #include <string.h>
 #include "engine.h"
 
-/* Open addressing with linear probing and tombstones for safe deletions. */
+// Hash table with linear probing and tombstones
 typedef enum SlotState {
     SLOT_EMPTY     = 0,
     SLOT_OCCUPIED  = 1,
@@ -121,6 +121,7 @@ void hash_destroy(HashTable *ht) {
     free(ht);
 }
 
+// Hash insertion with collision handling and probe counting
 int hash_insert(HashTable *ht, const AttendanceRecord *rec, uint64_t *out_probes) {
     if (out_probes) {
         *out_probes = 0;
@@ -194,6 +195,7 @@ int hash_insert(HashTable *ht, const AttendanceRecord *rec, uint64_t *out_probes
     return HASH_ERR_FULL;
 }
 
+// Hash lookup by student ID
 int hash_find(const HashTable *ht, int student_id, AttendanceRecord *out_rec, uint64_t *out_probes) {
     if (out_probes) {
         *out_probes = 0;
@@ -230,6 +232,7 @@ int hash_find(const HashTable *ht, int student_id, AttendanceRecord *out_rec, ui
     return HASH_NOT_FOUND;
 }
 
+// Hash deletion uses a tombstone to preserve the probe chain
 int hash_delete(HashTable *ht, int student_id, uint64_t *out_probes) {
     if (out_probes) {
         *out_probes = 0;
