@@ -31,7 +31,7 @@ calibration changes only within the process that ran the search benchmark.
 ## Check the two streak results
 
 On 64-bit Windows, extract the entire project and double-click **Start Attendify.bat**.
-Choose **5** and enter **20260006**. The original sample has timeline `APPPAPPPAA`.
+Choose **5** and enter **261-00006**. The sample has timeline `APPPAPPPAA`.
 Both algorithms identify January 22 and 23 as the longest consecutive absence.
 
 | Method | Length | Start index | End index |
@@ -50,7 +50,7 @@ Run `.\attendify.exe --bench-streaks` in PowerShell to compare ten benchmark inp
 This rewrites only `results/dc_vs_greedy.csv`. A disagreement produces a nonzero exit
 code. The reference copy in `docs/evidence/` preserves the timing run used in the report.
 Run `.\attendify.exe --demo` for the full application demo. Step 9 uses scratch
-data for student 20260006 on January 22, 2026. It updates MATH from P to L,
+data for student 261-00006 on January 22, 2026. It updates MATH from P to L,
 then deletes MATH while keeping the ITE14 absence. Step 10 shows that heap sort can
 reorder catalog rows while the timeline stays `AAP` and both methods keep length 2
 at indices 0–1. Use
@@ -221,13 +221,16 @@ Search and hash functions report comparison and probe counts via their output po
 
 ```
 # student_id|name|course_code|date_yyyymmdd|status
-20260001|Aiden Alvarez|ITE14|20260112|P
+261-00001|Aiden Alvarez|ITE14|20260112|P
 ```
 
 Blank lines and lines starting with `#` are ignored. Status values are `P` (present), `A` (absent), or `L` (late).
 
-Use a positive numeric ID, a nonblank name and course code, and a real eight-digit
-date. Lowercase status letters are accepted. The separator character cannot
+Enter a student ID such as `241-00000`, `251-00000`, or `261-00000`. The first
+group is a three-digit prefix and the second group is a five-digit serial. Eight-digit
+IDs can also be entered without the hyphen. Older positive numeric IDs still load.
+Use a nonblank name and course code and a real eight-digit date. Lowercase status
+letters are accepted. The separator character cannot
 appear in names or course codes. A student can attend multiple courses on a date.
 Only one record per student, course and date is allowed in this version.
 To update or delete a record, enter its student ID, date, and exact course code
@@ -243,4 +246,4 @@ The interface accepts names up to 63 bytes and course codes up to 11 bytes.
 
 The supplied menu sample uses the original attendance file. To test a modified
 roster, use a separate extracted copy so that the repeatable menu test can
-still find student 20260006 in the original sample.
+still find student 261-00006 in the supplied sample.

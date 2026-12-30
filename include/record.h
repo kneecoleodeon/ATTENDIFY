@@ -15,6 +15,12 @@ typedef struct AttendanceRecord {
 
 typedef struct AttendanceCatalog AttendanceCatalog;
 
+#define STUDENT_ID_TEXT_SIZE 12
+
+// Convert between numeric keys and the displayed DDD-DDDDD format.
+bool student_id_parse(const char *text, int *id);
+void student_id_format(int id, char text[STUDENT_ID_TEXT_SIZE]);
+
 typedef enum DataOrder {
     DATA_ORDER_RANDOM  = 0,
     DATA_ORDER_SORTED  = 1,

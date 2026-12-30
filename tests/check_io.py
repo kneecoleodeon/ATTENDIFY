@@ -61,3 +61,21 @@ with tempfile.TemporaryDirectory() as folder:
     assert 'Record deleted.' in deleted
     assert f.read_text().splitlines()[1:] == [good.decode().strip()]
     print('PASS  Same-date course update and delete, missing course, and duplicate update.')
+
+    # Dashed and compact forms share one key. Legacy numeric IDs round-trip above.
+    f.write_text('241-00000|First|ITE14|20260122|A\n25100123|Second|ITE14|20260122|P\n')
+    added = run('1\n2\n261-006\n261-00006\nThird\nITE14\n20260122\nA\n6\n8\ny\n')
+    assert 'Invalid student ID' in added and 'Record added.' in added
+    assert f.read_text().splitlines()[1:] == [
+        '241-00000|First|ITE14|20260122|A',
+        '251-00123|Second|ITE14|20260122|P',
+        '261-00006|Third|ITE14|20260122|A',
+    ]
+    searched = run('2\n2\n241-00000\n3\n25100123\n6\n4\n1\n261-00006\n4\n8\nn\n')
+    assert searched.count('Found at index') == 2 and 'Found in' in searched
+    assert all(id in searched for id in ('241-00000', '251-00123', '261-00006'))
+    edited = run('1\n3\n261-00006\n20260122\nITE14\n26100006\nThird\nITE14\n20260122\nL\n'
+                 '4\n261-00006\n20260122\nITE14\n6\n8\ny\n')
+    assert 'Record updated.' in edited and 'Record deleted.' in edited
+    assert len(f.read_text().splitlines()) == 3
+    print('PASS  Dashed IDs support import, save, search, lookup, update and delete.')

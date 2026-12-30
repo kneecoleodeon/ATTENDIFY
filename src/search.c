@@ -72,7 +72,8 @@ bool is_sorted_by_id_date(const AttendanceRecord *arr, size_t n) {
     return true;
 }
 
-// Linear search by student ID
+// Rubric 1 - Linear search by ID returns the first match.
+// Empty input or a missing ID keeps SEARCH_NOT_FOUND. One record uses one check.
 int linear_search_id(const AttendanceRecord *arr, size_t n, int student_id,
                      size_t *out_index, uint64_t *out_comparisons) {
     uint64_t comps = 0;
@@ -124,7 +125,7 @@ int linear_search_name(const AttendanceRecord *arr, size_t n, const char *name,
     return rc;
 }
 
-// Iterative binary search
+// Rubric 1 - Iterative binary search keeps looking left on equal IDs.
 static size_t lower_bound_iter(const AttendanceRecord *arr, size_t n,
                                int student_id, uint64_t *comps) {
     size_t lo = 0;
@@ -141,7 +142,7 @@ static size_t lower_bound_iter(const AttendanceRecord *arr, size_t n,
     return lo;
 }
 
-// Recursive binary search
+// Rubric 1 - Recursive binary search uses the same first-match rule.
 static size_t lower_bound_rec(const AttendanceRecord *arr, size_t lo, size_t hi,
                               int student_id, uint64_t *comps) {
     if (lo >= hi) {
@@ -155,6 +156,7 @@ static size_t lower_bound_rec(const AttendanceRecord *arr, size_t lo, size_t hi,
     return lower_bound_rec(arr, lo, mid, student_id, comps);
 }
 
+// Rubric 1 - Binary search reports a missing key if the candidate does not match.
 static int finish_lower_bound(const AttendanceRecord *arr, size_t n, size_t pos,
                               int student_id, uint64_t comps,
                               size_t *out_index, uint64_t *out_comparisons) {
@@ -182,6 +184,7 @@ int binary_search_id_presorted(const AttendanceRecord *arr, size_t n, int studen
     if (!arr && n > 0) {
         return SEARCH_ERR_INVALID;
     }
+    // Rubric 1 - Empty input returns not found. A single record uses the normal match check.
     if (n == 0) {
         return SEARCH_NOT_FOUND;
     }
@@ -190,6 +193,7 @@ int binary_search_id_presorted(const AttendanceRecord *arr, size_t n, int studen
     return finish_lower_bound(arr, n, pos, student_id, comps, out_index, out_comparisons);
 }
 
+// Rubric 1 - Check sorted order before binary search.
 int binary_search_id(const AttendanceRecord *arr, size_t n, int student_id,
                      size_t *out_index, uint64_t *out_comparisons) {
     if (out_comparisons) {
@@ -234,6 +238,7 @@ int binary_search_id_recursive(const AttendanceRecord *arr, size_t n, int studen
     return binary_search_id_recursive_presorted(arr, n, student_id, out_index, out_comparisons);
 }
 
+// Rubric 1 - Duplicate ID range returns the first match and number of sessions.
 int binary_search_id_range(const AttendanceRecord *arr, size_t n, int student_id,
                            size_t *out_first, size_t *out_count, uint64_t *out_comparisons) {
     if (out_first) {
@@ -331,7 +336,7 @@ static void estimate_query_costs(size_t n, double *out_lin_us,
     *out_sort_us = g_search_cal.sort_us_per_nlogn * dn * lgn;
 }
 
-// Search strategy based on sort cost and expected lookups
+// Rubric 1 - Automatic runtime decision uses measured costs and expected lookups.
 SearchStrategy decide_search_strategy(size_t n, int is_sorted,
                                       size_t expected_queries, double cost_of_sort) {
     if (n <= 1 || expected_queries == 0) {
@@ -355,6 +360,7 @@ SearchStrategy decide_search_strategy(size_t n, int is_sorted,
                                              : SEARCH_STRATEGY_LINEAR;
     }
 
+    // Sort first only when sort cost + q * binary time is less than q * linear time.
     double sort_cost = (cost_of_sort > 0.0) ? cost_of_sort : est_sort_cost;
     return (sort_cost + binary_total < linear_total)
         ? SEARCH_STRATEGY_BINARY_AFTER_SORT

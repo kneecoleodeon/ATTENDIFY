@@ -51,11 +51,11 @@ The report and slides use the reviewed build’s run. The earlier calibration an
 
 Each full run produced 69 rows. Timings, repetition counts, speedups and timing-based thresholds vary. The report and presentation use `docs/evidence/`, identical to `docs/review-runs/reviewed/`. The earlier build rerun remains in `docs/review-runs/original/` for comparison. In a live defense, explain that the default search model uses the saved calibration until another benchmark recalibrates that process.
 
-The fork’s acquisition example returns 160 and 220 for two different knapsack strategies. Attendify keeps its independently computed, equal streak answers. Student 20260006 has four total absences and a longest streak of two at zero-based indices 8 and 9. Consecutive recorded sessions determine the streak. A present or late mark interrupts it.
+The fork’s acquisition example returns 160 and 220 for two different knapsack strategies. Attendify keeps its independently computed, equal streak answers. Student 261-00006 has four total absences and a longest streak of two at zero-based indices 8 and 9. Consecutive recorded sessions determine the streak. A present or late mark interrupts it.
 
 ## How to demonstrate the checks
 
-1. Extract the reviewed ZIP and run `Start Attendify.bat`. Choose 5, enter 20260006 and check both output rows. Choose 8 and answer n to keep the sample unchanged.
+1. Extract the reviewed ZIP and run `Start Attendify.bat`. Choose 5, enter 261-00006 and check both output rows. Choose 8 and answer n to keep the sample unchanged.
 2. Run `.\attendify.exe --demo` and show steps 9–10. Step 9 updates MATH from P to L and deletes it while the ITE14 absence remains. Step 10 shows heap sort reversing the order of the two same-date catalog rows while the streak timeline stays `AAP`. Both methods still return length 2 at indices 0–1. Both steps use scratch data.
 3. Open `results/test_report.txt` for the six C suites, 26 built-in checks, demo, file-handling tests, exhaustive comparison and memory audit. The audited test and demo paths reported zero leaked blocks, invalid frees and damaged guards.
 4. Run `python tests/verify.py` with GCC and Python installed to regenerate the verification report. To repeat the full timed experiments, run `.\attendify.exe --bench` from the extracted directory. This replaces the four CSVs in `results/`.

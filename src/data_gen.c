@@ -242,12 +242,44 @@ bool catalog_get_sorted_hint(const AttendanceCatalog *cat) {
     return cat ? cat->sorted_hint : false;
 }
 
+bool student_id_parse(const char *text, int *id) {
+    const char *digits = "0123456789";
+    char compact[9];
+    if (strlen(text) == 9 && text[3] == '-') {
+        if (text[0] == '0' || strspn(text, digits) != 3 || strspn(text + 4, digits) != 5) {
+            return false;
+        }
+        memcpy(compact, text, 3);
+        memcpy(compact + 3, text + 4, 6);
+        text = compact;
+    } else if (!*text || text[strspn(text, digits)] != '\0') {
+        return false;
+    }
+    errno = 0;
+    long value = strtol(text, NULL, 10);
+    if (errno || value < 1 || value > INT_MAX) {
+        return false;
+    }
+    *id = (int)value;
+    return true;
+}
+
+void student_id_format(int id, char text[STUDENT_ID_TEXT_SIZE]) {
+    if (id >= 10000000 && id <= 99999999) {
+        snprintf(text, STUDENT_ID_TEXT_SIZE, "%03d-%05d", id / 100000, id % 100000);
+    } else {
+        snprintf(text, STUDENT_ID_TEXT_SIZE, "%d", id);
+    }
+}
+
 void catalog_display_record(const AttendanceRecord *rec) {
     if (!rec) {
         return;
     }
-    printf("%-10d %-24s %-10s %-10d %c\n",
-           rec->student_id, rec->name, rec->course_code,
+    char id[STUDENT_ID_TEXT_SIZE];
+    student_id_format(rec->student_id, id);
+    printf("%-10s %-24s %-10s %-10d %c\n",
+           id, rec->name, rec->course_code,
            rec->date_yyyymmdd, rec->status);
 }
 
@@ -277,13 +309,9 @@ static int parse_record(char *line, AttendanceRecord *rec) {
         *sep = 0;
         f[i] = sep + 1;
     }
-    if (!*f[0] || strspn(f[0],"0123456789") != strlen(f[0]) ||
+    if (!student_id_parse(f[0], &rec->student_id) ||
         strlen(f[1]) >= sizeof rec->name || strlen(f[2]) >= sizeof rec->course_code ||
         strlen(f[3]) != 8 || strspn(f[3],"0123456789") != 8 || strlen(f[4]) != 1) return -1;
-    errno = 0;
-    long id = strtol(f[0],NULL,10);
-    if (errno || id < 1 || id > INT_MAX) return -1;
-    rec->student_id = (int)id;
     strcpy(rec->name,f[1]);
     strcpy(rec->course_code,f[2]);
     rec->date_yyyymmdd = (int)strtol(f[3],NULL,10);
@@ -352,8 +380,9 @@ int catalog_save_file(const AttendanceCatalog *cat, const char *path) {
     fprintf(fp, "# student_id|name|course_code|date_yyyymmdd|status\n");
     for (size_t i = 0; i < cat->count; ++i) {
         const AttendanceRecord *r = &cat->records[i];
-        fprintf(fp, "%d|%s|%s|%d|%c\n",
-                r->student_id, r->name, r->course_code, r->date_yyyymmdd, r->status);
+        char id[STUDENT_ID_TEXT_SIZE];
+        student_id_format(r->student_id, id);
+        fprintf(fp, "%s|%s|%s|%d|%c\n", id, r->name, r->course_code, r->date_yyyymmdd, r->status);
     }
     int err = ferror(fp);
     if (fclose(fp) != 0) err=1;
@@ -415,7 +444,7 @@ AttendanceCatalog *catalog_generate(size_t n, DataOrder order, uint64_t seed) {
         for (size_t k = 0; k < sessions && idx < n; ++k) {
             AttendanceRecord rec;
             memset(&rec, 0, sizeof(rec));
-            rec.student_id = 20260001 + (int)s;
+            rec.student_id = 26100001 + (int)s;
             snprintf(rec.name, sizeof(rec.name), "%s %s #%04zu", fn, ln, s);
             snprintf(rec.course_code, sizeof(rec.course_code), "%s", course);
             rec.date_yyyymmdd = weekdays[start_day + k];

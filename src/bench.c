@@ -116,7 +116,7 @@ static double time_search_us(SearchFn fn, const AttendanceRecord *arr, size_t n,
            / ((double)rounds * (double)q_count);
 }
 
-// Compare sorting time and operation counts across input orders
+// Rubric 2 - Benchmark writes sorting times and CmpCtx counts to sort_metrics.csv.
 static int bench_sort_metrics(const char *csv_path) {
     FILE *fp = fopen(csv_path, "w");
     if (!fp) {
@@ -125,6 +125,7 @@ static int bench_sort_metrics(const char *csv_path) {
     fprintf(fp, "algorithm,order,n,elapsed_ms,comparisons,moves,swaps,verified_sorted,runs_averaged\n");
 
     const size_t sizes[3] = {1000, 10000, 100000};
+    // Rubric 2 - Test random, sorted, and reverse inputs at each size.
     const DataOrder orders[3] = {DATA_ORDER_RANDOM, DATA_ORDER_SORTED, DATA_ORDER_REVERSE};
     const SortAlgo algos[5] = {
         SORT_INSERTION, SORT_MERGE_RECURSIVE, SORT_MERGE_ITERATIVE, SORT_HEAP, SORT_QUICK
@@ -148,6 +149,7 @@ static int bench_sort_metrics(const char *csv_path) {
 
             for (size_t ai = 0; ai < 5; ++ai) {
                 SortAlgo algo = algos[ai];
+                // Give every sort the same input and verify its output by ID and date.
                 memcpy(work, base, n * sizeof(AttendanceRecord));
                 CmpCtx ctx;
                 int ok = run_sort_dispatch(algo, work, n, &ctx) == 0 && is_sorted_by_id_date(work, n);
@@ -202,7 +204,7 @@ typedef struct SearchRow {
     double binary_avg_comps;
 } SearchRow;
 
-// Measure the break-even point for sorting before binary search
+// Rubric 1 - Time linear search, binary search, and sorting to measure break-even.
 static int bench_search_breakeven(const char *csv_path) {
     static const size_t sizes[10] = {16, 32, 64, 128, 500, 1000, 5000, 10000, 50000, 100000};
     enum { Q_SET = 1024 };
@@ -258,6 +260,7 @@ static int bench_search_breakeven(const char *csv_path) {
         double sort_us = time_sort_us(SORT_QUICK, arr_r, n, sort_batch, 120.0, &sort_runs);
         if (!sort_runs) { free(arr_s); free(arr_r); return -1; }
 
+        // Rubric 1 - Break-even is sort time divided by the time saved per lookup.
         size_t q_star = 0;
         if (lin_us > bin_iter_us) {
             double raw_q = sort_us / (lin_us - bin_iter_us);
@@ -320,6 +323,7 @@ static int bench_search_breakeven(const char *csv_path) {
         cal.pt_sort_us[i] = rows[i].sort_us;
     }
     cal.is_calibrated = 1;
+    // Use these measured costs for later search decisions in this run.
     search_set_calibration(&cal);
 
     FILE *fp = fopen(csv_path, "w");

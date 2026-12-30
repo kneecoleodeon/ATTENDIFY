@@ -20,7 +20,8 @@ with TemporaryDirectory() as temp:
                               check=True,timeout=60).stdout
     def check_menu(rows, expected):
         (wd/'data/attendance.txt').write_text(rows)
-        text=run(text="5\n20260006\n8\nn\n")
+        text=run(text="5\n261-00006\n8\nn\n")
+        assert 'Student 261-00006 timeline' in text, text
         assert '  MATCH' in text and 'MISMATCH' not in text, text
         for method in ('Divide and conquer','Greedy'):
             match=re.search(r'^\s*'+method+r'\s+(\d+)\s+(\d+|-)\s+(\d+|-)\s*$',text,re.M)
@@ -28,19 +29,19 @@ with TemporaryDirectory() as temp:
     check_menu((root/'data/attendance.txt').read_text(),('2','8','9'))
     for s,answer in [('PAAAPAAAP',('3','1','3')),('PPAAAALP',('4','2','5')),
                      ('PPL',('0','-','-')),('P'*288+'A'*12,('12','288','299'))]:
-        rows=['20260006|Example|ITE14|'+(date(2026,1,1)+timedelta(days=i)).strftime('%Y%m%d')+'|'+v+'\n'
+        rows=['261-00006|Example|ITE14|'+(date(2026,1,1)+timedelta(days=i)).strftime('%Y%m%d')+'|'+v+'\n'
               for i,v in enumerate(s)]
         check_menu(''.join(reversed(rows)),answer)
     print('PASS   Sample, tie, midpoint crossing, no absences and 300 sessions in reverse order')
     same_date_rows = [
-        '20260006|Example|ITE14|20260121|A\n',
-        '20260006|Example|ITE14|20260122|A\n',
-        '20260006|Example|MATH|20260122|P\n',
+        '261-00006|Example|ITE14|20260121|A\n',
+        '261-00006|Example|ITE14|20260122|A\n',
+        '261-00006|Example|MATH|20260122|P\n',
     ]
     for order in (same_date_rows, reversed(same_date_rows)):
         (wd/'data/attendance.txt').write_text(''.join(order))
         # Menu 3 opens the sorting submenu, where option 4 runs heap sort.
-        text = run(text='5\n20260006\n3\n4\n6\n5\n20260006\n8\nn\n')
+        text = run(text='5\n261-00006\n3\n4\n6\n5\n261-00006\n8\nn\n')
         assert 'heap_sort completed' in text, text
         assert re.findall(r'timeline \(3 sessions\): "([PAL]+)"', text) == ['AAP', 'AAP'], text
         for method in ('Divide and conquer', 'Greedy'):

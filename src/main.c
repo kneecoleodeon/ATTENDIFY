@@ -92,16 +92,19 @@ static void test_catalog_and_generator(TestStats *st) {
     catalog_destroy(g_rev);
 }
 
+// Rubric 1 - Search edge-case and runtime decision tests.
 static void test_search_module(TestStats *st) {
     size_t idx = 0, cnt = 0;
     uint64_t comps = 0;
     AttendanceRecord one = {1001, "Alpha One", "ITE14", 20260105, 'P'};
 
+    // Rubric 1 - Empty input test.
     check_cond(st, linear_search_id(&one, 0, 1001, &idx, &comps) == SEARCH_NOT_FOUND &&
                    binary_search_id(&one, 0, 1001, &idx, &comps) == SEARCH_NOT_FOUND &&
                    binary_search_id_recursive(&one, 0, 1001, &idx, &comps) == SEARCH_NOT_FOUND,
                "search edge case: empty array returns SEARCH_NOT_FOUND");
 
+    // Rubric 1 - Single-record hit and miss tests.
     check_cond(st, linear_search_id(&one, 1, 1001, &idx, &comps) == SEARCH_OK && idx == 0 &&
                    linear_search_id(&one, 1, 9999, &idx, &comps) == SEARCH_NOT_FOUND &&
                    binary_search_id(&one, 1, 1001, &idx, &comps) == SEARCH_OK && idx == 0 &&
@@ -124,12 +127,14 @@ static void test_search_module(TestStats *st) {
                    linear_search_id(arr, 7, 90, &idx, &comps) == SEARCH_OK && idx == 6,
                "search edge case: first and last elements found");
 
+    // Rubric 1 - Duplicate IDs return the first match and all three sessions.
     check_cond(st, binary_search_id(arr, 7, 20, &idx, &comps) == SEARCH_OK && idx == 1 &&
                    binary_search_id_recursive(arr, 7, 20, &idx, &comps) == SEARCH_OK && idx == 1 &&
                    binary_search_id_range(arr, 7, 20, &idx, &cnt, &comps) == SEARCH_OK &&
                    idx == 1 && cnt == 3,
                "search edge case: duplicate student_ids return first index and full session count");
 
+    // Rubric 1 - Missing keys below, within, and above the ID range.
     check_cond(st, binary_search_id(arr, 7, 5, &idx, &comps) == SEARCH_NOT_FOUND &&
                    binary_search_id(arr, 7, 30, &idx, &comps) == SEARCH_NOT_FOUND &&
                    binary_search_id(arr, 7, 999, &idx, &comps) == SEARCH_NOT_FOUND &&
@@ -152,9 +157,9 @@ static void test_search_module(TestStats *st) {
                "binary_search rejects unsorted raw array with SEARCH_ERR_UNSORTED");
 
     AttendanceCatalog *rnd = catalog_generate(200, DATA_ORDER_RANDOM, DEFAULT_RNG_SEED);
-    check_cond(st, catalog_binary_search_id(rnd, 20260001, &idx, &comps) == SEARCH_ERR_UNSORTED,
+    check_cond(st, catalog_binary_search_id(rnd, 26100001, &idx, &comps) == SEARCH_ERR_UNSORTED,
                "catalog_binary_search_id rejects unsorted catalog with SEARCH_ERR_UNSORTED");
-    check_cond(st, catalog_linear_search_id(rnd, 20260001, &idx, &comps) == SEARCH_OK,
+    check_cond(st, catalog_linear_search_id(rnd, 26100001, &idx, &comps) == SEARCH_OK,
                "catalog_linear_search_id succeeds on unsorted catalog");
     catalog_destroy(rnd);
 
@@ -164,6 +169,7 @@ static void test_search_module(TestStats *st) {
                "decide_search_strategy selects LINEAR, BINARY, and BINARY_AFTER_SORT appropriately");
 }
 
+// Rubric 2 - Sorting tests check output order and record preservation.
 static void test_sort_module(TestStats *st) {
     const SortAlgo algos[5] = {
         SORT_INSERTION, SORT_MERGE_RECURSIVE, SORT_MERGE_ITERATIVE, SORT_HEAP, SORT_QUICK
@@ -221,7 +227,7 @@ static void test_sort_module(TestStats *st) {
             }
             size_t found_idx = 0;
             uint64_t scomps = 0;
-            if (catalog_binary_search_id(cat, 20260050, &found_idx, &scomps) != SEARCH_OK) {
+            if (catalog_binary_search_id(cat, 26100050, &found_idx, &scomps) != SEARCH_OK) {
                 all_1k_ok = 0;
             }
             catalog_destroy(cat);
@@ -281,7 +287,7 @@ static void test_hash_module(TestStats *st) {
     check_cond(st, catalog_populate_hash(cat, auto_ht) == HASH_OK &&
                    hash_get_count(auto_ht) == 100 &&
                    hash_get_load_factor(auto_ht) <= 0.75 &&
-                   hash_find(auto_ht, 20260077, &out, &probes) == HASH_OK,
+                   hash_find(auto_ht, 26100077, &out, &probes) == HASH_OK,
                "auto-resizing hash table populates 100 unique students from 1000-record catalog");
     hash_destroy(auto_ht);
     catalog_destroy(cat);
@@ -362,10 +368,10 @@ static int show_streaks(const char *seq, size_t len) {
 }
 
 static int demo_same_date_edits(void) {
-    AttendanceRecord ite14 = {20260006, "Demo Student", "ITE14", 20260122, 'A'};
-    AttendanceRecord math = {20260006, "Demo Student", "MATH", 20260122, 'P'};
+    AttendanceRecord ite14 = {26100006, "Demo Student", "ITE14", 20260122, 'A'};
+    AttendanceRecord math = {26100006, "Demo Student", "MATH", 20260122, 'P'};
     AttendanceCatalog *cat = catalog_create(2);
-    puts("9. Same-date sessions for student 20260006 on 2026-01-22 (scratch data).");
+    puts("9. Same-date sessions for student 261-00006 on 2026-01-22 (scratch data).");
     if (!cat) {
         fputs("   Could not create the scratch catalog.\n", stderr);
         return 0;
@@ -395,9 +401,9 @@ static int demo_same_date_edits(void) {
 
 static int demo_same_date_streak(void) {
     const AttendanceRecord rows[] = {
-        {20260006, "Demo Student", "ITE14", 20260121, 'A'},
-        {20260006, "Demo Student", "ITE14", 20260122, 'A'},
-        {20260006, "Demo Student", "MATH", 20260122, 'P'}
+        {26100006, "Demo Student", "ITE14", 20260121, 'A'},
+        {26100006, "Demo Student", "ITE14", 20260122, 'A'},
+        {26100006, "Demo Student", "MATH", 20260122, 'P'}
     };
     char before[4], after[4];
     size_t before_len, after_len;
@@ -443,7 +449,9 @@ static int run_demo(void) {
     }
 
     size_t n = catalog_get_count(cat);
-    int target_id = 20260042;
+    int target_id = 26100042;
+    char id[STUDENT_ID_TEXT_SIZE];
+    student_id_format(target_id, id);
     size_t idx = 0, span = 0;
     uint64_t comps = 0;
 
@@ -468,23 +476,23 @@ static int run_demo(void) {
            sctx.elapsed_ms);
 
     int rc_bin = catalog_find_all_by_id(cat, target_id, &idx, &span, &comps);
-    printf("5. Binary search range for student %d -> %s (first_idx=%zu, sessions=%zu, comps=%llu).\n",
-           target_id, search_error_string(rc_bin), idx, span, (unsigned long long)comps);
+    printf("5. Binary search range for student %s -> %s (first_idx=%zu, sessions=%zu, comps=%llu).\n",
+           id, search_error_string(rc_bin), idx, span, (unsigned long long)comps);
 
     HashTable *ht = hash_create(128, true);
     catalog_populate_hash(cat, ht);
     AttendanceRecord found_rec;
     uint64_t probes = 0;
     int rc_ht = hash_find(ht, target_id, &found_rec, &probes);
-    printf("6. Hash lookup for student %d -> %s (name=\"%s\", course=%s, probes=%llu, load=%.3f).\n",
-           target_id, (rc_ht == HASH_OK) ? "FOUND" : "MISS",
+    printf("6. Hash lookup for student %s -> %s (name=\"%s\", course=%s, probes=%llu, load=%.3f).\n",
+           id, (rc_ht == HASH_OK) ? "FOUND" : "MISS",
            found_rec.name, found_rec.course_code,
            (unsigned long long)probes, hash_get_load_factor(ht));
 
     hash_delete(ht, target_id, &probes);
     int rc_after_del = hash_find(ht, target_id, &found_rec, &probes);
-    printf("7. After hash_delete(%d): lookup -> %s (tombstones=%zu).\n",
-           target_id, (rc_after_del == HASH_NOT_FOUND) ? "NOT_FOUND" : "ERROR",
+    printf("7. After hash_delete(%s): lookup -> %s (tombstones=%zu).\n",
+           id, (rc_after_del == HASH_NOT_FOUND) ? "NOT_FOUND" : "ERROR",
            hash_get_tombstone_count(ht));
 
     char statuses[64];
@@ -495,7 +503,7 @@ static int run_demo(void) {
         catalog_destroy(cat);
         return 1;
     }
-    printf("8. Student %d status timeline (%zu sessions): \"%s\"\n", target_id, st_len, statuses);
+    printf("8. Student %s status timeline (%zu sessions): \"%s\"\n", id, st_len, statuses);
     int same = show_streaks(statuses, st_len);
 
     hash_destroy(ht);
@@ -539,6 +547,17 @@ static int read_int(const char *prompt, int *out) {
     }
 }
 
+static int read_student_id(const char *prompt, int *out) {
+    char text[64];
+    while (read_line(prompt, text, sizeof(text))) {
+        if (student_id_parse(text, out)) {
+            return 1;
+        }
+        puts("Invalid student ID. Enter an ID such as 261-00006.");
+    }
+    return 0;
+}
+
 static int read_choice(const char *prompt, int min, int max) {
     int v = max;
     for (;;) {
@@ -554,7 +573,7 @@ static int read_choice(const char *prompt, int min, int max) {
 
 static int read_new_record(AttendanceRecord *r) {
     memset(r, 0, sizeof(*r));
-    if (!read_int("  Student ID       : ", &r->student_id) ||
+    if (!read_student_id("  Student ID (DDD-DDDDD): ", &r->student_id) ||
         !read_line("  Name             : ", r->name, sizeof(r->name)) ||
         !read_line("  Course Code      : ", r->course_code, sizeof(r->course_code)) ||
         !read_int("  Date (YYYYMMDD)  : ", &r->date_yyyymmdd)) {
@@ -602,7 +621,7 @@ static void attendance_menu(AttendanceCatalog **cat_ptr) {
             int sid = 0, dt = 0;
             AttendanceRecord r;
             char course_code[sizeof r.course_code];
-            if (!read_int("  Target Student ID    : ", &sid) ||
+            if (!read_student_id("  Target Student ID    : ", &sid) ||
                 !read_int("  Target Date YYYYMMDD : ", &dt) ||
                 !read_line("  Target Course Code   : ", course_code, sizeof course_code)) {
                 printf("Input cancelled.\n");
@@ -649,6 +668,7 @@ static void search_menu(AttendanceCatalog *cat) {
             if (q < 0) { puts("Query count cannot be negative."); continue; }
             size_t n = catalog_get_count(cat);
             int sorted = catalog_get_sorted_hint(cat) ? 1 : 0;
+            // Recommend a strategy from the current catalog order and expected query count.
             SearchStrategy s = decide_search_strategy(n, sorted, (size_t)q, 0.0);
             printf("Recommended strategy for n=%zu, sorted=%s, q=%d -> %s\n",
                    n, sorted ? "yes" : "no", q, search_strategy_name(s));
@@ -656,7 +676,7 @@ static void search_menu(AttendanceCatalog *cat) {
             int sid = 0;
             size_t idx = 0;
             uint64_t comps = 0;
-            read_int("  Enter Student ID: ", &sid);
+            if (!read_student_id("  Enter Student ID: ", &sid)) return;
             int rc = (choice == 2)
                 ? catalog_linear_search_id(cat, sid, &idx, &comps)
                 : catalog_binary_search_id(cat, sid, &idx, &comps);
@@ -752,7 +772,7 @@ static void hash_menu(const AttendanceCatalog *cat) {
             int sid = 0;
             AttendanceRecord out;
             uint64_t probes = 0;
-            read_int("  Enter Student ID: ", &sid);
+            if (!read_student_id("  Enter Student ID: ", &sid)) break;
             if (hash_find(ht, sid, &out, &probes) == HASH_OK) {
                 printf("Found in %llu probe(s):\n", (unsigned long long)probes);
                 catalog_display_record(&out);
@@ -762,7 +782,7 @@ static void hash_menu(const AttendanceCatalog *cat) {
         } else if (choice == 2) {
             int sid = 0;
             uint64_t probes = 0;
-            read_int("  Enter Student ID to delete: ", &sid);
+            if (!read_student_id("  Enter Student ID to delete: ", &sid)) break;
             int rc = hash_delete(ht, sid, &probes);
             printf(rc == HASH_OK ? "Deleted (%llu probes).\n" : "Not found (%llu probes).\n",
                    (unsigned long long)probes);
@@ -784,16 +804,18 @@ static void hash_menu(const AttendanceCatalog *cat) {
 
 static void absence_menu(const AttendanceCatalog *cat) {
     int sid = 0;
-    if (!read_int("\nEnter Student ID to inspect consecutive absences: ", &sid)) return;
+    if (!read_student_id("\nEnter Student ID to inspect consecutive absences: ", &sid)) return;
+    char id[STUDENT_ID_TEXT_SIZE];
+    student_id_format(sid, id);
     size_t capacity = catalog_get_count(cat) + 1;
     char *seq = malloc(capacity);
     size_t len = 0;
     if (!seq || catalog_extract_student_statuses(cat, sid, seq, capacity, &len) != 0) {
         fputs("Could not read the attendance timeline.\n", stderr);
     } else if (len == 0) {
-        printf("No attendance sessions found for student %d.\n", sid);
+        printf("No attendance sessions found for student %s.\n", id);
     } else {
-        printf("Student %d timeline (%zu sessions): \"%s\"\n", sid, len, seq);
+        printf("Student %s timeline (%zu sessions): \"%s\"\n", id, len, seq);
         show_streaks(seq, len);
     }
     free(seq);

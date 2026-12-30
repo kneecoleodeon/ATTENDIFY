@@ -3,7 +3,7 @@
 #include <time.h>
 #include "engine.h"
 
-// Sorting measurements: comparisons, moves, swaps, and time
+// Rubric 2 - Reset CmpCtx before each sort.
 void cmp_ctx_reset(CmpCtx *ctx) {
     if (ctx) {
         ctx->comparisons = 0;
@@ -24,6 +24,7 @@ const char *sort_algo_name(SortAlgo algo) {
     }
 }
 
+// Rubric 2 - CmpCtx counts one comparison per pair of records.
 int record_compare(const AttendanceRecord *a, const AttendanceRecord *b, CmpCtx *ctx) {
     if (ctx) {
         ctx->comparisons++;
@@ -37,10 +38,12 @@ int record_compare(const AttendanceRecord *a, const AttendanceRecord *b, CmpCtx 
     return 0;
 }
 
+// Rubric 2 - Convert clock() ticks into CmpCtx.elapsed_ms.
 static double elapsed_ms_since(clock_t t0) {
     return 1000.0 * (double)(clock() - t0) / (double)CLOCKS_PER_SEC;
 }
 
+// Rubric 2 - CmpCtx counts one swap and three moves per exchange.
 static void swap_records(AttendanceRecord *a, AttendanceRecord *b, CmpCtx *ctx) {
     AttendanceRecord tmp = *a;
     *a = *b;
@@ -51,7 +54,7 @@ static void swap_records(AttendanceRecord *a, AttendanceRecord *b, CmpCtx *ctx) 
     }
 }
 
-// Insertion sort
+// Rubric 2 - Insertion sort shifts records into a sorted prefix.
 int insertion_sort(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     if (!arr && n > 0) {
         return -1;
@@ -120,7 +123,7 @@ static void merge_sort_rec_impl(AttendanceRecord *arr, AttendanceRecord *tmp,
     merge_runs(arr, tmp, left, mid, right, c);
 }
 
-// Recursive merge sort
+// Rubric 2 - Recursive merge sort splits and merges sorted halves.
 int merge_sort_recursive(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     if (!arr && n > 0) {
         return -1;
@@ -143,7 +146,7 @@ int merge_sort_recursive(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     return 0;
 }
 
-// Iterative merge sort
+// Rubric 2 - Iterative merge sort doubles the run width on each pass.
 int merge_sort_iterative(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     if (!arr && n > 0) {
         return -1;
@@ -201,7 +204,7 @@ static void sift_down(AttendanceRecord *arr, size_t heap_size, size_t root, CmpC
     }
 }
 
-// Heap sort
+// Rubric 2 - Heap sort moves the largest remaining record to the end.
 int heap_sort(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     if (!arr && n > 0) {
         return -1;
@@ -277,7 +280,7 @@ static void quick_sort_impl(AttendanceRecord *arr, size_t lo, size_t hi, CmpCtx 
     }
 }
 
-// Quicksort
+// Rubric 2 - Quicksort partitions the records around a pivot.
 int quick_sort(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     if (!arr && n > 0) {
         return -1;

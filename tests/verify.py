@@ -41,6 +41,7 @@ with TemporaryDirectory() as tmp, report.open('w',encoding='utf-8') as log:
     record('ATTENDIFY  |  Automated verification  |  '+datetime.now(timezone.utc).isoformat(timespec='seconds'))
     try:
         record('GCC '+run(gcc,'-dumpfullversion',quiet=True).strip()+'  C99, -O2, -Wall, -Wextra, -Wpedantic, -Werror')
+        # Rubric 1 - Compile the C sources with warnings treated as errors.
         flags=['-std=c99','-O2','-Wall','-Wextra','-Wpedantic','-Werror','-I',root/'include']
         units=[]
         for src in sources:
@@ -60,6 +61,7 @@ with TemporaryDirectory() as tmp, report.open('w',encoding='utf-8') as log:
         record('PASS  Supplemental verification matches the report evidence.')
         for script in ('check_io.py','check_streaks.py'):
             run(sys.executable,root/'tests'/script,app)
+        # Rubric 2 - Audit allocations during the test and demo runs.
         audit=compile_one('audit','-DUSE_MEM_AUDIT',*sources,root/'tests/mem_audit.c')
         for flag in ('--test','--demo'):
             trace=run(audit,flag,quiet=True)
