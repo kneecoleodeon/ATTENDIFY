@@ -1,4 +1,4 @@
-ATTENDIFY  |  Automated verification  |  2026-12-26T15:00:14+00:00
+ATTENDIFY  |  Automated verification  |  2026-12-30T03:01:40+00:00
 GCC 14.2.0  C99, -O2, -Wall, -Wextra, -Wpedantic, -Werror
 
 test_dc_greedy
@@ -54,7 +54,7 @@ All six C suites passed. Invalid inputs in test_integration are intentional.
 1. Generated 1000 random attendance records (seed=20260414).
 2. Binary search on unsorted catalog -> ERROR_UNSORTED_INPUT (code=-2).
 3. Decision framework (n=1000, unsorted): q=1 -> LINEAR | q=500 -> BINARY_AFTER_SORT.
-4. Sorted via quick_sort: comps=12032, moves=8460, swaps=2614, time=1.000 ms.
+4. Sorted via quick_sort: comps=12032, moves=8460, swaps=2614, time=0.000 ms.
 5. Binary search range for student 20260042 -> OK (first_idx=410, sessions=10, comps=21).
 6. Hash lookup for student 20260042 -> FOUND (name="Isaac Urbano #0041", course=CS101, probes=1, load=0.380).
 7. After hash_delete(20260042): lookup -> NOT_FOUND (tombstones=1).
@@ -68,6 +68,10 @@ All six C suites passed. Invalid inputs in test_integration are intentional.
    Before edits: ITE14=A, MATH=P.
    Updated MATH from P to L. ITE14 stayed A.
    Deleted MATH. ITE14 stayed A. PASS
+10. Same-date streak before and after heap sort (scratch data).
+    Catalog order on January 22 after sorting: MATH, ITE14.
+    Timeline before heap sort: AAP | after heap sort: AAP.
+    Both methods kept length 2 at indices 0-1. PASS
 Record bytes: 88
 inserted,insert_mean,hit_mean,miss_mean,deleted,delete_mean,final_tombstones
 4095,1.1600,1.1600,1.3802,2048,1.1660,0
@@ -93,7 +97,8 @@ PASS  Empty roster stays empty. Duplicate and invalid status cannot alter attend
 PASS  Lowercase input, save, reload and protection on failed save.
 PASS  Same-date course update and delete, missing course, and duplicate update.
 PASS   Sample, tie, midpoint crossing, no absences and 300 sessions in reverse order
+PASS   Same-date streak stays AAP with length 2 at indices 0-1 before and after heap sort
 PASS   All ten reruns agree on length, start and end with the report evidence
 --test [MEM_AUDIT] allocs=90 frees=90 peak_bytes=352128 leaked_blocks=0 leaked_bytes=0 bad_frees=0 canary_errors=0
---demo [MEM_AUDIT] allocs=8 frees=8 peak_bytes=124320 leaked_blocks=0 leaked_bytes=0 bad_frees=0 canary_errors=0
+--demo [MEM_AUDIT] allocs=12 frees=12 peak_bytes=124320 leaked_blocks=0 leaked_bytes=0 bad_frees=0 canary_errors=0
 PASS  All automated checks finished successfully.

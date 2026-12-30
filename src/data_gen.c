@@ -447,11 +447,6 @@ AttendanceCatalog *catalog_generate(size_t n, DataOrder order, uint64_t seed) {
     return cat;
 }
 
-typedef struct DateStatusPair {
-    int  date;
-    char status;
-} DateStatusPair;
-
 int catalog_extract_student_statuses(const AttendanceCatalog *cat,
                                      int student_id,
                                      char *out_buf,
@@ -462,8 +457,8 @@ int catalog_extract_student_statuses(const AttendanceCatalog *cat,
     }
     size_t cap = 16;
     size_t n = 0;
-    DateStatusPair *pairs = (DateStatusPair *)malloc(cap * sizeof(DateStatusPair));
-    if (!pairs) {
+    const AttendanceRecord **sessions = malloc(cap * sizeof(*sessions));
+    if (!sessions) {
         return -1;
     }
 
@@ -471,39 +466,37 @@ int catalog_extract_student_statuses(const AttendanceCatalog *cat,
         if (cat->records[i].student_id == student_id) {
             if (n == cap) {
                 cap *= 2;
-                DateStatusPair *grown = (DateStatusPair *)realloc(
-                    pairs, cap * sizeof(DateStatusPair));
+                const AttendanceRecord **grown = realloc(sessions, cap * sizeof(*sessions));
                 if (!grown) {
-                    free(pairs);
+                    free(sessions);
                     return -1;
                 }
-                pairs = grown;
+                sessions = grown;
             }
-            pairs[n].date = cat->records[i].date_yyyymmdd;
-            pairs[n].status = cat->records[i].status;
-            n++;
+            sessions[n++] = &cat->records[i];
         }
     }
 
     for (size_t i = 1; i < n; ++i) {
-        DateStatusPair key = pairs[i];
+        const AttendanceRecord *key = sessions[i];
         size_t j = i;
-        while (j > 0 && pairs[j - 1].date > key.date) {
-            pairs[j] = pairs[j - 1];
+        /* The course breaks date ties even after an unstable catalog sort. */
+        while (j > 0 && compare_sessions(sessions[j - 1], key) > 0) {
+            sessions[j] = sessions[j - 1];
             j--;
         }
-        pairs[j] = key;
+        sessions[j] = key;
     }
 
     size_t copy_n = (n < max_len - 1) ? n : (max_len - 1);
     for (size_t i = 0; i < copy_n; ++i) {
-        out_buf[i] = pairs[i].status;
+        out_buf[i] = sessions[i]->status;
     }
     out_buf[copy_n] = '\0';
     if (out_len) {
         *out_len = copy_n;
     }
-    free(pairs);
+    free(sessions);
     return 0;
 }
 

@@ -32,6 +32,22 @@ with TemporaryDirectory() as temp:
               for i,v in enumerate(s)]
         check_menu(''.join(reversed(rows)),answer)
     print('PASS   Sample, tie, midpoint crossing, no absences and 300 sessions in reverse order')
+    same_date_rows = [
+        '20260006|Example|ITE14|20260121|A\n',
+        '20260006|Example|ITE14|20260122|A\n',
+        '20260006|Example|MATH|20260122|P\n',
+    ]
+    for order in (same_date_rows, reversed(same_date_rows)):
+        (wd/'data/attendance.txt').write_text(''.join(order))
+        # Menu 3 opens the sorting submenu, where option 4 runs heap sort.
+        text = run(text='5\n20260006\n3\n4\n6\n5\n20260006\n8\nn\n')
+        assert 'heap_sort completed' in text, text
+        assert re.findall(r'timeline \(3 sessions\): "([PAL]+)"', text) == ['AAP', 'AAP'], text
+        for method in ('Divide and conquer', 'Greedy'):
+            assert re.findall(r'^\s*' + method + r'\s+(\d+)\s+(\d+)\s+(\d+)\s*$',
+                              text, re.M) == [('2', '0', '1')] * 2, text
+        assert text.count('  MATCH') == 2, text
+    print('PASS   Same-date streak stays AAP with length 2 at indices 0-1 before and after heap sort')
     run('--bench-streaks')
     with (wd/'results/dc_vs_greedy.csv').open() as f:
         rows=list(csv.DictReader(f))

@@ -19,8 +19,9 @@ Line numbers below refer to the original submission. All reproduction tests used
 | Medium | In src/main.c at line 580, entering zero queries displayed zero but requested a recommendation for one. The menu could also claim a sort succeeded without checking its return value. | The menu passes zero through, rejects negative counts and checks the sort and directory operations. |
 | Medium | In src/bench.c around lines 148 and 343, a failed sort or incorrect lookup could still produce measurements. | The benchmark checks sort success, order, query agreement, expected hash hits and misses, and file errors. The streak comparison continues to check length and both endpoints. |
 | Medium | Update and delete could select the wrong record when two courses shared a date for the same student. | Both operations now select a session by student ID, course code, and date. A menu regression test verifies that updating and deleting the second course preserves the first. |
+| Medium | Heap sort could reorder two courses on the same date and change the longest streak for the same attendance marks. | Timeline preparation now orders same-date sessions by case-sensitive course code. The menu regression checks both file orders and verifies `AAP`, length 2 and indices 0–1 before and after heap sort. |
 
-**Session assumption.** A student can attend different courses on one date. Update and delete use the case-sensitive course code to select the intended session. Streaks span courses. A schedule with multiple meetings of the same course on the same day would require a meeting ID. The sample uses one course per student.
+**Session assumption.** A student can attend different courses on one date. Update and delete use the case-sensitive course code to select the intended session. Streaks span courses and use course code to order any sessions on the same date. A schedule with multiple meetings of the same course on the same day would require a meeting ID. The sample uses one course per student.
 
 ## Course rubric and evidence
 
@@ -55,7 +56,7 @@ The fork’s acquisition example returns 160 and 220 for two different knapsack 
 ## How to demonstrate the checks
 
 1. Extract the reviewed ZIP and run `Start Attendify.bat`. Choose 5, enter 20260006 and check both output rows. Choose 8 and answer n to keep the sample unchanged.
-2. Run `.\attendify.exe --demo` and show step 9. It starts with ITE14 and MATH on the same date, updates MATH from P to L, and deletes MATH. The ITE14 absence remains throughout. The demo uses scratch data.
+2. Run `.\attendify.exe --demo` and show steps 9–10. Step 9 updates MATH from P to L and deletes it while the ITE14 absence remains. Step 10 shows heap sort reversing the order of the two same-date catalog rows while the streak timeline stays `AAP`. Both methods still return length 2 at indices 0–1. Both steps use scratch data.
 3. Open `results/test_report.txt` for the six C suites, 26 built-in checks, demo, file-handling tests, exhaustive comparison and memory audit. The audited test and demo paths reported zero leaked blocks, invalid frees and damaged guards.
 4. Run `python tests/verify.py` with GCC and Python installed to regenerate the verification report. To repeat the full timed experiments, run `.\attendify.exe --bench` from the extracted directory. This replaces the four CSVs in `results/`.
 5. Use the report and defense notes for the presentation. The reference fork also has a paginated dataset viewer, a teaching menu and export of every synthetic dataset. Attendify documents seeded generation and keeps its simpler menu. Those optional features are outside the required list of coding artifacts.

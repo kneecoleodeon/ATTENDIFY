@@ -51,6 +51,7 @@ int                catalog_save_file(const AttendanceCatalog *cat, const char *p
 
 AttendanceCatalog *catalog_generate(size_t n, DataOrder order, uint64_t seed);
 const char        *data_order_name(DataOrder order);
+/* Order one student's timeline by date and then by case-sensitive course code. */
 int                catalog_extract_student_statuses(const AttendanceCatalog *cat,
                                                     int student_id,
                                                     char *out_buf,

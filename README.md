@@ -39,7 +39,8 @@ Both algorithms identify January 22 and 23 as the longest consecutive absence.
 | Divide and conquer | 2 | 8 | 9 |
 | Greedy | 2 | 8 | 9 |
 
-Each method reads the same date-ordered marks independently. P and L interrupt a streak.
+Each method reads the same timeline independently. Sessions are ordered by date, with
+same-date sessions ordered by case-sensitive course code. P and L interrupt a streak.
 Count positions from zero and include both endpoints. When two runs tie, the earliest
 one wins. With no absences, both methods return length zero and the menu prints dashes
 for the endpoints. MATCH requires agreement on all three fields. Runtime is separate.
@@ -50,7 +51,9 @@ This rewrites only `results/dc_vs_greedy.csv`. A disagreement produces a nonzero
 code. The reference copy in `docs/evidence/` preserves the timing run used in the report.
 Run `.\attendify.exe --demo` for the full application demo. Step 9 uses scratch
 data for student 20260006 on January 22, 2026. It updates MATH from P to L,
-then deletes MATH while keeping the ITE14 absence. Use
+then deletes MATH while keeping the ITE14 absence. Step 10 shows that heap sort can
+reorder catalog rows while the timeline stays `AAP` and both methods keep length 2
+at indices 0–1. Use
 `.\attendify.exe --test` for the built-in checks. Open `Attendify.cbp` in
 Code::Blocks or run `.\build.bat` to rebuild the supplied executable.
 
@@ -69,7 +72,8 @@ a logarithmic recursion stack. The menu prepares the timeline before either call
 With GCC on the path, run these commands from the project folder in PowerShell.
 The first check compares both algorithms against brute force on 9,841 timelines.
 The optional Python 3 check exercises the menu and all ten benchmark cases in
-a temporary folder, including a 300-session history stored in reverse order.
+a temporary folder. It checks a 300-session history stored in reverse order and
+verifies the same-date streak before and after heap sort with both file orders.
 
 ```powershell
 gcc -std=c99 -Wall -Wextra -O2 -Iinclude report_checks.c src/data_gen.c src/search.c src/sort.c src/hash.c src/dc_greedy.c -o report_checks

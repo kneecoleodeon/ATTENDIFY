@@ -394,6 +394,46 @@ static int demo_same_date_edits(void) {
     return deleted;
 }
 
+static int demo_same_date_streak(void) {
+    const AttendanceRecord rows[] = {
+        {20260006, "Demo Student", "ITE14", 20260121, 'A'},
+        {20260006, "Demo Student", "ITE14", 20260122, 'A'},
+        {20260006, "Demo Student", "MATH", 20260122, 'P'}
+    };
+    char before[4], after[4];
+    size_t before_len, after_len;
+    AttendanceCatalog *cat = catalog_create(3);
+    puts("10. Same-date streak before and after heap sort (scratch data).");
+    if (!cat) {
+        fputs("    Could not create the scratch catalog.\n", stderr);
+        return 0;
+    }
+    int ok = catalog_add(cat, &rows[0]) == 0 &&
+             catalog_add(cat, &rows[1]) == 0 &&
+             catalog_add(cat, &rows[2]) == 0 &&
+             catalog_extract_student_statuses(cat, rows[0].student_id,
+                                              before, sizeof(before), &before_len) == 0 &&
+             catalog_sort(cat, SORT_HEAP, NULL) == 0 &&
+             catalog_extract_student_statuses(cat, rows[0].student_id,
+                                              after, sizeof(after), &after_len) == 0;
+    if (ok) {
+        printf("    Catalog order on January 22 after sorting: %s, %s.\n",
+               catalog_get_course(cat, 1), catalog_get_course(cat, 2));
+        printf("    Timeline before heap sort: %s | after heap sort: %s.\n", before, after);
+        AbsenceRunResult expected = {2, 0, 1};
+        ok = before_len == 3 && after_len == 3 &&
+             strcmp(before, "AAP") == 0 && strcmp(after, before) == 0 &&
+             absence_runs_equal(longest_absence_dc(before, before_len), expected) &&
+             absence_runs_equal(longest_absence_greedy(before, before_len), expected) &&
+             absence_runs_equal(longest_absence_dc(after, after_len), expected) &&
+             absence_runs_equal(longest_absence_greedy(after, after_len), expected);
+    }
+    puts(ok ? "    Both methods kept length 2 at indices 0-1. PASS"
+            : "    Same-date streak check failed.");
+    catalog_destroy(cat);
+    return ok;
+}
+
 static int run_demo(void) {
     printf("=== Student Attendance Tracker End-to-End Demo ===\n");
     AttendanceCatalog *cat = catalog_generate(1000, DATA_ORDER_RANDOM, DEFAULT_RNG_SEED);
@@ -461,7 +501,8 @@ static int run_demo(void) {
     hash_destroy(ht);
     catalog_destroy(cat);
     int same_date_edits = demo_same_date_edits();
-    return same && same_date_edits ? 0 : 1;
+    int same_date_streak = demo_same_date_streak();
+    return same && same_date_edits && same_date_streak ? 0 : 1;
 }
 
 static int read_line(const char *prompt, char *buf, size_t size) {
