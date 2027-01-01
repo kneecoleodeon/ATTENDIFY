@@ -3,7 +3,7 @@
 #include <string.h>
 #include "engine.h"
 
-// Hash table with linear probing and tombstones
+// Rubric 3 - Slot states for linear probing and tombstones.
 typedef enum SlotState {
     SLOT_EMPTY     = 0,
     SLOT_OCCUPIED  = 1,
@@ -121,7 +121,7 @@ void hash_destroy(HashTable *ht) {
     free(ht);
 }
 
-// Hash insertion with collision handling and probe counting
+// Rubric 3 - Insert by probing the next slot when two IDs collide.
 int hash_insert(HashTable *ht, const AttendanceRecord *rec, uint64_t *out_probes) {
     if (out_probes) {
         *out_probes = 0;
@@ -160,6 +160,7 @@ int hash_insert(HashTable *ht, const AttendanceRecord *rec, uint64_t *out_probes
                 return HASH_OK;
             }
         } else if (st == SLOT_TOMBSTONE) {
+            // Rubric 3 - Remember this slot and keep checking for an existing ID.
             if (first_tombstone == ht->capacity) {
                 first_tombstone = idx;
             }
@@ -195,7 +196,7 @@ int hash_insert(HashTable *ht, const AttendanceRecord *rec, uint64_t *out_probes
     return HASH_ERR_FULL;
 }
 
-// Hash lookup by student ID
+// Rubric 3 - Look up a student ID and count the slots checked.
 int hash_find(const HashTable *ht, int student_id, AttendanceRecord *out_rec, uint64_t *out_probes) {
     if (out_probes) {
         *out_probes = 0;
@@ -207,11 +208,13 @@ int hash_find(const HashTable *ht, int student_id, AttendanceRecord *out_rec, ui
     size_t start = hash_index(student_id, ht->capacity);
     uint64_t probes = 0;
 
+    // Rubric 5 - A first-slot hit takes one probe. Worst case checks all M slots.
     for (size_t step = 0; step < ht->capacity; ++step) {
         size_t idx = (start + step) % ht->capacity;
         probes++;
         SlotState st = ht->slots[idx].state;
 
+        // Rubric 3 - Lookup stops at a never-used slot and continues past tombstones.
         if (st == SLOT_EMPTY) {
             break;
         }
@@ -232,7 +235,7 @@ int hash_find(const HashTable *ht, int student_id, AttendanceRecord *out_rec, ui
     return HASH_NOT_FOUND;
 }
 
-// Hash deletion uses a tombstone to preserve the probe chain
+// Rubric 3 - Delete by leaving a tombstone to preserve the probe chain.
 int hash_delete(HashTable *ht, int student_id, uint64_t *out_probes) {
     if (out_probes) {
         *out_probes = 0;

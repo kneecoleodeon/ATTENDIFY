@@ -2,7 +2,7 @@
 
 ## Submission status
 
-The original project builds and its reported algorithm results are reproducible. The reviewed ZIP adds safeguards for attendance data and a sixth C test suite. **Each member still needs to complete their individual reflection.** The worksheet contains prompts and blank lines. Keep only the relevant roles, describe the actual work each person completed and remove prompts before submitting. The defense cover deliberately lists four roles without names.
+The original project builds and its reported algorithm results are reproducible. The reviewed ZIP adds safeguards for attendance data and a sixth C test suite. Each member completes and submits an individual reflection separately. The defense cover lists four roles without names.
 
 The comparison uses [Kier999’s ITE14_Project-Fork at 373799a](https://github.com/Kier999/ITE14_Project-Fork/tree/373799ac0f6e508703df24380ed9c39806c85b7b). Its two project PDFs have the same SHA-256 values as the local course brief and rubric. The attendance implementation and the original report links come from [AttendanceTracker_ITE14 at 40786b0](https://github.com/kneecoleodeon/AttendanceTracker_ITE14/tree/40786b0134c806d70f1aa6dbadedb33922e9e394) with local changes. The fork is a library catalog. Its book data, group names and numerical findings belong to a different project.
 
@@ -32,7 +32,7 @@ Line numbers below refer to the original submission. All reproduction tests used
 | Hashing | 15 | All four loads from 25% to 90% reproduced the probe counts. The supplemental test deleted and restored 7,372 entries at 90% load. The normal directory uses a 70% threshold including tombstones. The controlled benchmark disables resizing. See Section VIII and slide 8. |
 | Divide and conquer versus greedy | 15 | Both find the earliest longest consecutive absence. Both matched on all ten benchmark inputs, 2,000 random cases and all 9,841 sequences through length eight against brute force. The menu also passed a reversed 300-session history. See Section IX and slides 9–10. |
 | Complexity and measurements | 20 | Section X explains the time and space bounds, including binary search validation and recursion. Reverse insertion required exactly 4,999,950,000 comparisons on 100,000 records. Slide 11 summarizes the bounds. |
-| Architecture and defense | 10 | The engine header exposes an opaque catalog. The report has eight pages plus the title page. The deck has 14 slides, five native tables, an embedded chart and notes on every slide. Slide 13 guides the live demonstration. Individual reflections remain unfinished and oral performance cannot be tested from files. |
+| Architecture and defense | 10 | The engine header exposes an opaque catalog. The report has eight pages plus the title page. The 13-slide deck includes benchmark tables, a chart and speaker notes. The README guides the live demonstration. |
 
 The rubric weights describe what is assessed. Only the instructor can award points.
 
@@ -61,4 +61,4 @@ The fork’s acquisition example returns 160 and 220 for two different knapsack 
 4. Run `python tests/verify.py` with GCC and Python installed to regenerate the verification report. To repeat the full timed experiments, run `.\attendify.exe --bench` from the extracted directory. This replaces the four CSVs in `results/`.
 5. Use the report and defense notes for the presentation. The reference fork also has a paginated dataset viewer, a teaching menu and export of every synthetic dataset. Attendify documents seeded generation and keeps its simpler menu. Those optional features are outside the required list of coding artifacts.
 
-The archive includes the reviewed source, launcher, tests, report, presentation, worksheet and benchmark evidence.
+The archive includes the reviewed source, launcher, tests, report, presentation and benchmark evidence.

@@ -82,6 +82,7 @@ int linear_search_id(const AttendanceRecord *arr, size_t n, int student_id,
     if (!arr && n > 0) {
         rc = SEARCH_ERR_INVALID;
     } else {
+        // Rubric 5 - One check for a first-record hit and n checks for a miss.
         for (size_t i = 0; i < n; ++i) {
             comps++;
             if (arr[i].student_id == student_id) {
@@ -126,6 +127,7 @@ int linear_search_name(const AttendanceRecord *arr, size_t n, const char *name,
 }
 
 // Rubric 1 - Iterative binary search keeps looking left on equal IDs.
+// Rubric 5 - Halving the sorted range each step gives Theta(log n).
 static size_t lower_bound_iter(const AttendanceRecord *arr, size_t n,
                                int student_id, uint64_t *comps) {
     size_t lo = 0;
@@ -143,6 +145,7 @@ static size_t lower_bound_iter(const AttendanceRecord *arr, size_t n,
 }
 
 // Rubric 1 - Recursive binary search uses the same first-match rule.
+// Rubric 5 - One half per call gives T(n) = T(n/2) + Theta(1).
 static size_t lower_bound_rec(const AttendanceRecord *arr, size_t lo, size_t hi,
                               int student_id, uint64_t *comps) {
     if (lo >= hi) {

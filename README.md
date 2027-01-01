@@ -12,6 +12,10 @@ or open the [technical report](docs/ITE14_Report.pdf) and
 [defense slides](docs/Attendify-Defense.pptx).
 
 The report and slides use the same 69 cases measured on this reviewed build.
+The revised report has eight pages plus the title page. Section X derives the
+time bounds and compares them with measured search comparisons, sort counts,
+hash probes, and streak operation counts. Individual reflections will be
+submitted separately.
 See [the project review](docs/Project-Review.md) for the comparison with
 [Kier999’s catalog project](https://github.com/Kier999/ITE14_Project-Fork/tree/373799ac0f6e508703df24380ed9c39806c85b7b).
 The six C suites include a new integration test for loading, sorting, searching,
@@ -22,13 +26,13 @@ folder, run all six C suites, the 26 built-in checks, the demo, the supplemental
 checks, the menu scenarios and the memory audit. The script replaces only
 `results/test_report.txt`. For the full timed experiments, run the separate
 `--bench` command. It can take several minutes on the largest insertion sorts.
-The original measurements for this report are in `docs/evidence/`. The four
+The original measurements for this report are in [docs/evidence](docs/evidence/). The four
 CSV files supplied in `results/` start with the same data. The measured
 threshold for 1,000 unsorted records is 229 queries. A fresh launch uses the
 built-in search calibration, which changes strategy at 236. The runtime
 calibration changes only within the process that ran the search benchmark.
 
-## Check the two streak results
+## Run the live demo
 
 On 64-bit Windows, extract the entire project and double-click **Start Attendify.bat**.
 Choose **5** and enter **261-00006**. The sample has timeline `APPPAPPPAA`.
@@ -82,9 +86,9 @@ python tests/check_streaks.py
 ```
 
 The streak comparison appears in Section IX of [the report](docs/ITE14_Report.pdf)
-and on slides 9–10 and 13 of [the presentation](docs/Attendify-Defense.pptx).
-Each member should complete their own section of
-[the reflection worksheet](docs/Individual-Reflections.docx).
+and on slides 9–10 of [the presentation](docs/Attendify-Defense.pptx).
+In Code::Blocks, search for `Rubric 1` through `Rubric 5` in the source and
+tests to find the relevant code during the defense.
 
 ## Requirements
 
@@ -148,7 +152,7 @@ attendance_tracker/
 │                   test_integration.c  mem_audit.{h,c}  check_streaks.py  check_io.py  verify.py
 ├── data/           attendance.txt
 ├── results/        test_report.txt  sort_metrics.csv  search_breakeven.csv  hash_load.csv  dc_vs_greedy.csv
-├── docs/           ITE14_Report.pdf, Attendify-Defense.pptx, worksheets and evidence
+├── docs/           ITE14_Report.pdf, Attendify-Defense.pptx, project review and benchmark evidence
 ├── report_checks.c Supplemental checks for the report
 ├── .gitignore
 ├── Makefile

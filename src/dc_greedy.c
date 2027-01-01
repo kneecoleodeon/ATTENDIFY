@@ -1,6 +1,7 @@
 #include <stddef.h>
 #include "engine.h"
 
+// Rubric 4 - A match requires the same length and both endpoints.
 int absence_runs_equal(AbsenceRunResult a, AbsenceRunResult b) {
     return a.max_len == b.max_len &&
            a.start_index == b.start_index && a.end_index == b.end_index;
@@ -23,7 +24,8 @@ static void pick_better(size_t *best_len, size_t *best_start,
     }
 }
 
-// Divide and conquer compares the best left, right, and crossing runs
+// Rubric 4 - Divide and conquer compares the best left, right, and crossing runs.
+// Rubric 5 - Two halves and a constant-time combine give T(m) = 2T(m/2) + Theta(1).
 static RunInfo dc_solve(const char *seq, size_t lo, size_t hi) {
     size_t len = hi - lo;
     if (len == 1) {
@@ -48,6 +50,7 @@ static RunInfo dc_solve(const char *seq, size_t lo, size_t hi) {
     out.best_len = left.best_len;
     out.best_start = left.best_start;
 
+    // Rubric 4 - A crossing run joins the left suffix and right prefix.
     pick_better(&out.best_len, &out.best_start,
                 left.suffix_len + right.prefix_len, mid - left.suffix_len);
     pick_better(&out.best_len, &out.best_start,
@@ -69,7 +72,8 @@ AbsenceRunResult longest_absence_dc(const char *seq, size_t n) {
     return res;
 }
 
-// Greedy scan keeps the earliest longest absence streak
+// Rubric 4 - Greedy scans once and keeps the earliest longest run.
+// Rubric 5 - Visit all m marks with fixed extra storage in Theta(m) time.
 AbsenceRunResult longest_absence_greedy(const char *seq, size_t n) {
     AbsenceRunResult res = {0, 0, 0};
     if (!seq || n == 0) {
@@ -96,6 +100,7 @@ AbsenceRunResult longest_absence_greedy(const char *seq, size_t n) {
     return res;
 }
 
+// Rubric 4 - Brute force tries every absent start to get a reference answer.
 AbsenceRunResult longest_absence_bruteforce(const char *seq, size_t n) {
     AbsenceRunResult res = {0, 0, 0};
     if (!seq || n == 0) {

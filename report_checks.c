@@ -57,6 +57,7 @@ int main(void) {
     for (int j=0; j<4; ++j) load_trial(n[j]);
     char s[9]={0};
     int count=0;
+    // Rubric 4 - Compare with brute force on all 9,841 timelines of lengths 0 to 8.
     for (int len=0, limit=1; len<=8; ++len, limit*=3) {
         for (int j=0; j<limit; ++j) {
             int code=j;

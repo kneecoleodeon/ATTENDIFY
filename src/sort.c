@@ -55,6 +55,7 @@ static void swap_records(AttendanceRecord *a, AttendanceRecord *b, CmpCtx *ctx) 
 }
 
 // Rubric 2 - Insertion sort shifts records into a sorted prefix.
+// Rubric 5 - Sorted takes n - 1 checks. Reverse with distinct keys takes n * (n - 1) / 2.
 int insertion_sort(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     if (!arr && n > 0) {
         return -1;
@@ -112,6 +113,7 @@ static void merge_runs(AttendanceRecord *arr, AttendanceRecord *tmp,
     c->moves += len;
 }
 
+// Rubric 5 - Two halves and a linear merge give T(n) = 2T(n/2) + Theta(n).
 static void merge_sort_rec_impl(AttendanceRecord *arr, AttendanceRecord *tmp,
                                 size_t left, size_t right, CmpCtx *c) {
     if (right - left <= 1) {
@@ -147,6 +149,7 @@ int merge_sort_recursive(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
 }
 
 // Rubric 2 - Iterative merge sort doubles the run width on each pass.
+// Rubric 5 - Each of the log n passes processes Theta(n) records.
 int merge_sort_iterative(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     if (!arr && n > 0) {
         return -1;
@@ -181,6 +184,7 @@ int merge_sort_iterative(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     return 0;
 }
 
+// Rubric 5 - A sift moves through at most O(log n) levels and can stop early.
 static void sift_down(AttendanceRecord *arr, size_t heap_size, size_t root, CmpCtx *c) {
     size_t idx = root;
     for (;;) {
@@ -205,6 +209,7 @@ static void sift_down(AttendanceRecord *arr, size_t heap_size, size_t root, CmpC
 }
 
 // Rubric 2 - Heap sort moves the largest remaining record to the end.
+// Rubric 5 - Bottom-up heap building costs O(n), then each removal uses a sift.
 int heap_sort(AttendanceRecord *arr, size_t n, CmpCtx *ctx) {
     if (!arr && n > 0) {
         return -1;
@@ -261,6 +266,7 @@ static size_t partition_median3(AttendanceRecord *arr, size_t lo, size_t hi, Cmp
     }
 }
 
+// Rubric 5 - Linear partitioning gives T(n) = T(k) + T(n - k) + Theta(n).
 static void quick_sort_impl(AttendanceRecord *arr, size_t lo, size_t hi, CmpCtx *c) {
     while (hi - lo > 1) {
         if (hi - lo == 2) {
